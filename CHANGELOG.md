@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4](https://github.com/jococo-ch/lola-sumup/compare/v0.5.3...v0.5.4) - 2026-12-01
+
+### Fixed
+
+- [#606] adapt to new trx report as of Nov. 2026 ([#607](https://github.com/jococo-ch/lola-sumup/pull/607))
+
 ## [0.5.3](https://github.com/jococo-ch/lola-sumup/compare/v0.5.2...v0.5.3) - 2026-10-09
 
 ### Added
