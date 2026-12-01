@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::fmt::{Debug, Display, Formatter};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::Duration;
@@ -35,8 +36,28 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             Ok(Box::new(app))
         }),
     )
-    .map_err(|e| format!("Das Fenster konnte nicht geöffnet werden: {e}").into())
+    .map_err(|e| WindowError(e.to_string()).into())
 }
+
+struct WindowError(String);
+
+impl Display for WindowError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Das Fenster konnte nicht geöffnet werden: {}\nFür die Verwendung ohne Fenster siehe: lola-sumup --help",
+            self.0
+        )
+    }
+}
+
+impl Debug for WindowError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self}")
+    }
+}
+
+impl Error for WindowError {}
 
 /// Returns the size of the window and the time, unless the size is not one chosen by resizing.
 /// It is derived from the viewport, as Wayland does not provide the rectangle of the window.
@@ -474,6 +495,14 @@ mod tests {
             harness.step();
         }
         harness.run_steps(2);
+    }
+
+    #[test]
+    fn a_window_that_cannot_be_opened_points_to_the_command_line() {
+        assert_eq!(
+            format!("{:?}", WindowError("no display".into())),
+            "Das Fenster konnte nicht geöffnet werden: no display\nFür die Verwendung ohne Fenster siehe: lola-sumup --help"
+        );
     }
 
     #[test]

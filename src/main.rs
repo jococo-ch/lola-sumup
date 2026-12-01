@@ -23,9 +23,10 @@ mod test_utils;
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
+#[command(after_help = "Without a command, a window is opened to run both steps.")]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
@@ -57,8 +58,6 @@ enum Commands {
         #[arg(short, long)]
         output_dir: Option<PathBuf>,
     },
-    /// Opens a window to run both steps without further command line arguments.
-    Gui,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -66,16 +65,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     let ts = &ts_now();
     match &cli.command {
-        Commands::Gui => {
+        None => {
             configure_the_gui_environment();
             gui::run()
         }
-        Commands::Prepare {
+        Some(Commands::Prepare {
             month,
             sales_report,
             transaction_report,
             output_dir,
-        } => prepare(
+        }) => prepare(
             sales_report,
             transaction_report,
             &output_dir
@@ -85,10 +84,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             month,
             &mut |message| println!("{message}"),
         ),
-        Commands::Export {
+        Some(Commands::Export {
             intermediate_file,
             output_dir,
-        } => {
+        }) => {
             let file_name = intermediate_file.as_os_str().to_str();
             let month = derive_month_from_intermediate(file_name)?;
             export(
@@ -207,6 +206,7 @@ fn derive_month_from(file: Option<&str>, prefix: &str, extension: &str) -> Resul
 
 #[cfg(test)]
 mod tests {
+    use clap::error::ErrorKind;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
 
@@ -216,6 +216,43 @@ mod tests {
     fn verify_cli() {
         use ::clap::CommandFactory;
         Cli::command().debug_assert();
+    }
+
+    fn parsed(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from(std::iter::once(&"lola-sumup").chain(args))
+    }
+
+    #[test]
+    fn without_a_command_the_window_is_requested() {
+        assert!(parsed(&[]).is_ok_and(|cli| cli.command.is_none()));
+    }
+
+    #[rstest]
+    #[case::prepare(&["prepare", "202611", "-s", "s.csv", "-t", "t.csv"])]
+    #[case::export(&["export", "intermediate_202611.xlsx"])]
+    fn a_command_does_not_request_the_window(#[case] args: &[&str]) {
+        assert!(parsed(args).is_ok_and(|cli| cli.command.is_some()));
+    }
+
+    #[rstest]
+    #[case::typo(&["prepar"], ErrorKind::InvalidSubcommand)]
+    #[case::removed(&["gui"], ErrorKind::InvalidSubcommand)]
+    #[case::unknown_option(&["--foo"], ErrorKind::UnknownArgument)]
+    #[case::empty(&[""], ErrorKind::InvalidSubcommand)]
+    #[case::help(&["--help"], ErrorKind::DisplayHelp)]
+    #[case::version(&["--version"], ErrorKind::DisplayVersion)]
+    #[case::incomplete(&["prepare"], ErrorKind::MissingRequiredArgument)]
+    fn anything_else_does_not_open_the_window(#[case] args: &[&str], #[case] expected: ErrorKind) {
+        assert_eq!(parsed(args).err().map(|e| e.kind()), Some(expected));
+    }
+
+    #[test]
+    fn the_help_mentions_the_window() {
+        let help = parsed(&["--help"]).err().map(|e| e.to_string());
+        assert!(
+            help.unwrap_or_default()
+                .contains("Without a command, a window is opened")
+        );
     }
 
     #[test]

@@ -11,7 +11,7 @@ It turns the monthly SumUp CSV reports into LoLa-specific Excel files:
 - `lola-sumup export <intermediate.xlsx>` validates the (redacted) file and
   writes the `accounting`, `banana`, `belegskontrolle`, `mittagstisch` and
   `details` exports, each with an extra `transactions` sheet.
-- `lola-sumup gui` opens a window offering both steps.
+- `lola-sumup` without arguments opens a window offering both steps.
 
 The former `close` subcommand lives in the sibling repository `../lola`.
 

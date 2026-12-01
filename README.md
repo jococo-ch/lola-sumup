@@ -9,7 +9,7 @@ CLI to evaluate the monthly SumUp CSV extracts and extract LoLa specific reports
 
 The cli application `lola-sumup` is used in the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
 
-It involves two steps, available as subcommands and through a window (`gui`), used in the preparation of the monthly closing process: `prepare` and `export`.
+It involves two steps, available as subcommands and through a window, used in the preparation of the monthly closing process: `prepare` and `export`.
 
 The `prepare` subcommand parses two SumUp extracts with monthly data and creates an intermediate file,
 an Excel file combining data from both reports, enriched with three columns `Topic`, `Owner`, and `Purpose`.
@@ -41,22 +41,25 @@ lola-sumup has been adapted in a non-backwards-compatible way.
 
 ## CLI
 
-The `lola-sumup` command has three subcommands:
+Without any arguments, `lola-sumup` opens [a window](#the-window) offering both steps. Use `lola-sumup --help` to show the help.
+
+For use on the command line, it has two subcommands:
 
 ```
 A cli program to create LoLa specific exports from monthly SumUp reports
 
-Usage: lola-sumup <COMMAND>
+Usage: lola-sumup [COMMAND]
 
 Commands:
   prepare  Prepares an enriched intermediate file from the original `SumUp` sales report CSV and transaction report CSV
   export   Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
-  gui      Opens a window to run both steps without further command line arguments
   help     Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
   -V, --version  Print version
+
+Without a command, a window is opened to run both steps.
 ```
 
 ### The prepare step
@@ -178,7 +181,7 @@ listing the underlying transactions from the intermediate file.
 
 ### The window
 
-`lola-sumup gui` opens a window (in German) offering both steps. It runs on Linux and macOS.
+`lola-sumup` without arguments opens a window (in German) offering both steps. It runs on Linux and macOS.
 
 - `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
 - `1. Vorbereiten`: The prepare step. The month is preset to the previous month. The months from January 2023 up to the current one can be selected. Both reports are preset from the `Arbeitsordner`, see below.
