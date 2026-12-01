@@ -400,3 +400,28 @@ can be assessed with the Claude Code skill
 [`/analyse-dependency`](.claude/skills/analyse-dependency/SKILL.md). Run it without
 arguments for all open Dependabot PRs, with a PR number for a single one, or with
 `alerts` followed by the pasted alerts.
+
+### Releasing
+
+1. Merge a PR whose title has a releasing type (e.g. `feat:` or `fix:`, see
+   `release_commits` in `release-plz.toml`).
+2. release-plz opens a `chore: release vX.Y.Z` PR. Merging it creates the tag.
+3. The tag runs `release.yml`, which builds the binaries, creates the GitHub
+   release and updates the Homebrew tap.
+
+### Updating cargo-dist
+
+cargo-dist generates `release.yml` and chooses the runner images when the
+workflow runs. Dependabot does not update it. If a release build fails because
+a runner image is not supported, cargo-dist is probably outdated. Install the
+[latest version](https://github.com/axodotdev/cargo-dist/releases), then:
+
+```bash
+dist init --yes   # updates dist-workspace.toml and regenerates release.yml
+dist plan         # builds nothing; validates the config
+git diff
+```
+
+Merge the result with a `fix:` title to release it. Re-running the failed
+workflow does not help: it uses the configuration of the old tag. PRs only run
+the `plan` job, so the builds are first tested by the next release.
