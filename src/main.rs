@@ -11,6 +11,7 @@ use crate::export::export;
 use crate::prepare::prepare;
 
 mod export;
+mod gui;
 mod prepare;
 mod report_log;
 
@@ -56,6 +57,8 @@ enum Commands {
         #[arg(short, long)]
         output_dir: Option<PathBuf>,
     },
+    /// Opens a window to run both steps without further command line arguments.
+    Gui,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -63,6 +66,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     let ts = &ts_now();
     match &cli.command {
+        Commands::Gui => {
+            configure_the_gui_environment();
+            gui::run()
+        }
         Commands::Prepare {
             month,
             sales_report,
@@ -104,6 +111,13 @@ pub fn configure_the_environment() {
     };
 }
 
+/// Keeps the tables of the log from being squeezed, as the window scrolls horizontally.
+fn configure_the_gui_environment() {
+    unsafe {
+        env::set_var("POLARS_TABLE_WIDTH", "400");
+    };
+}
+
 /// Returns the current timestamp in format `<yyyymmdd_HHMMSS>`.
 fn ts_now() -> String {
     Local::now().format("%Y%m%d_%H%M%S").to_string()
@@ -134,7 +148,7 @@ fn month_in_range(input: &str) -> Result<String, String> {
 /// Provides path for the intermediate file (`intermediate_<yyyymm>_<yyyymmdd_HHMMSS>.xlsx`)
 /// with `<yyyymm>` standing for the month being processed and
 /// `<yyyymmdd_HHMMSS>` representing the execution timestamp.
-fn intermediate_file(month: &String, ts: &String) -> PathBuf {
+fn intermediate_file(month: &str, ts: &str) -> PathBuf {
     PathBuf::from(format!("intermediate_{month}_{ts}.xlsx"))
 }
 

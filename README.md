@@ -9,7 +9,7 @@ CLI to evaluate the monthly SumUp CSV extracts and extract LoLa specific reports
 
 The cli application `lola-sumup` is used in the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
 
-It involves two subcommands used in the preparation of the monthly closing process: `prepare` and `export`.
+It involves two steps, available as subcommands and through a window (`gui`), used in the preparation of the monthly closing process: `prepare` and `export`.
 
 The `prepare` subcommand parses two SumUp extracts with monthly data and creates an intermediate file,
 an Excel file combining data from both reports, enriched with three columns `Topic`, `Owner`, and `Purpose`.
@@ -41,7 +41,7 @@ lola-sumup has been adapted in a non-backwards-compatible way.
 
 ## CLI
 
-The `lola-sumup` command has two subcommands:
+The `lola-sumup` command has three subcommands:
 
 ```
 A cli program to create LoLa specific exports from monthly SumUp reports
@@ -51,6 +51,7 @@ Usage: lola-sumup <COMMAND>
 Commands:
   prepare  Prepares an enriched intermediate file from the original `SumUp` sales report CSV and transaction report CSV
   export   Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
+  gui      Opens a window to run both steps without further command line arguments
   help     Print this message or the help of the given subcommand(s)
 
 Options:
@@ -174,6 +175,19 @@ It produces five exports in Excel format (with month and execution timestamp in 
 
 Each of the exports contains a main worksheet with the export and in addition a second sheet "transactions"
 listing the underlying transactions from the intermediate file.
+
+### The window
+
+`lola-sumup gui` opens a window (in German) offering both steps. It runs on Linux and macOS.
+
+- `Zielordner`: The directory all files are written to. Preset from the first selected file.
+- `1. Vorbereiten`: The prepare step. The month is preset to the previous month.
+- `2. Exportieren`: The export step. The intermediate file is preset once it has been created. The month is derived from its file name.
+
+Messages, warnings and errors are shown in the lower part of the window. Closing the window while a step is running
+lets that step complete first.
+
+On Linux, the file dialogs need an XDG desktop portal or `zenity`. Without either, the paths can be typed in.
 
 ## Description of the exports
 
