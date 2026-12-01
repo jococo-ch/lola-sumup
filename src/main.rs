@@ -133,7 +133,11 @@ fn derive_month_from(file: Option<&str>, prefix: &str, extension: &str) -> Resul
     let min = format!("{prefix}_yyyymm.{extension}");
     let underscore_index = min.find('_').unwrap();
     let static_part = &min[0..=underscore_index];
-    let Some(filename) = file else {
+    let Some(filename) = file
+        .map(std::path::Path::new)
+        .and_then(std::path::Path::file_name)
+        .and_then(std::ffi::OsStr::to_str)
+    else {
         return Err("Unable to derive filename for intermediate file.".into());
     };
     if filename.len() < min.len() {
@@ -204,6 +208,12 @@ mod tests {
     #[rstest]
     #[case(Some("intermediate_202303.xlsx"), "202303")]
     #[case(Some("intermediate_202312_mod.xlsx"), "202312")]
+    #[case(Some("/some/dir/intermediate_202312_mod.xlsx"), "202312")]
+    #[case(Some("./intermediate_202312.xlsx"), "202312")]
+    #[case(
+        Some("/some/directory/abc_202312.xlsx"),
+        "Filename 'abc_202312.xlsx' should have at least 24 characters (intermediate_yyyymm.xlsx), but has only 15."
+    )]
     #[case(None, "Unable to derive filename for intermediate file.")]
     #[case(
         Some("intermediat_202303.xlsx"),
