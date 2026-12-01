@@ -17,7 +17,7 @@ The user may redact the content of those three columns, as the simple heuristics
 out of the box.
 
 The (potentially redacted) intermediate file is consumed by the second `export` step.
-It generates four different exports from it, dedicated to different purposes in the context of LoLa's
+It generates five different exports from it, dedicated to different purposes in the context of LoLa's
 monthly closing process.
 
 Note: The program also included a third subcommand `close`. It was moved to a dedicated repository though:
@@ -98,7 +98,7 @@ where `202604` is the processed month with the timestamp indicating when the pro
 
 The last four columns of the file are pre-filled using sensible heuristics.
 The derived values may or may not be correct though and can be redacted.
-If modified, ensure certain constraints are met, otherwise further processing will fail during the export step.
+If modified, ensure certain constraints are met, otherwise the export step fails (see [Constraints for manual redactions](#constraints-for-manual-redactions)).
 
 The four columns that may be modified are:
 
@@ -145,7 +145,7 @@ If you do so, ensure some fields are filled correctly, and some fields are left 
 
 For all items (existing SumUp transactions and artificially added transactions), it must be true that:
 
-- `Topic` and `Purpose` contain valid values
+- `Payment Method`, `Topic` and `Purpose` contain valid values
 - `Owner` contains either valid values or is empty
 - for `Topic` `MiTi`: `Owner` must be either `MiTi` or `LoLa`
 - for `Topic` `Culture`: `Owner` must be either `LoLa` or `PaidOut`
@@ -176,7 +176,7 @@ It produces five exports in Excel format (with month and execution timestamp in 
 - `mittagstisch_202604_20260503142503.xlsx`
 - `details_202604_20260503142503.xlsx`
 
-Each of the exports contains a main worksheet with the export and in addition a second sheet "transactions"
+Each of the exports contains a main worksheet with the export and in addition a second sheet "transaktionen"
 listing the underlying transactions from the intermediate file.
 
 ### The window
