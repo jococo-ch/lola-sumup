@@ -2,12 +2,14 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use crate::gui::window::WindowSize;
 use serde::{Deserialize, Serialize};
 
 /// What is remembered from one start of the window to the next.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub work_dir: Option<String>,
+    pub window: Option<WindowSize>,
     pub selection: Option<Selection>,
     pub export: Option<LastExport>,
 }

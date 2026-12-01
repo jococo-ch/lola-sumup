@@ -1,35 +1,66 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::time::Duration;
 
 use chrono::Local;
 use eframe::egui;
 use rfd::AsyncFileDialog;
 
 use crate::gui::model::{Command, Field, LogEntry, Model, previous_month};
+use crate::gui::window::{MIN_SIZE, ResizeTracker, SETTLE_TIME, WindowSize};
 use crate::ts_now;
 
 mod inputs;
 mod model;
 mod settings;
+mod window;
 
 /// Opens the window and blocks until the user closes it.
 pub fn run() -> Result<(), Box<dyn Error>> {
+    let app = App::new();
+    let size = app.model.window_size();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 820.0])
-            .with_min_inner_size([560.0, 560.0]),
+            .with_inner_size(to_vec2(size))
+            .with_min_inner_size(to_vec2(MIN_SIZE)),
         ..Default::default()
     };
     eframe::run_native(
         concat!("LoLa SumUp ", env!("CARGO_PKG_VERSION")),
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             cc.egui_ctx.set_zoom_factor(1.15);
-            Ok(Box::new(App::new()))
+            Ok(Box::new(app))
         }),
     )
     .map_err(|e| format!("Das Fenster konnte nicht geöffnet werden: {e}").into())
+}
+
+/// Returns the size of the window and the time, unless the size is not one chosen by resizing.
+/// It is derived from the viewport, as Wayland does not provide the rectangle of the window.
+fn resized(input: &egui::InputState) -> Option<(WindowSize, f64)> {
+    let info = input.viewport();
+    let special = [info.maximized, info.fullscreen, info.minimized];
+    if special.contains(&Some(true)) {
+        return None;
+    }
+    let native = info.native_pixels_per_point.unwrap_or(1.0);
+    let size = input.viewport_rect().size() * input.pixels_per_point() / native;
+    Some((to_window_size(size), input.time))
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // limited by the cast saturating
+fn to_window_size(size: egui::Vec2) -> WindowSize {
+    WindowSize {
+        width: size.x.round() as u32,
+        height: size.y.round() as u32,
+    }
+}
+
+#[allow(clippy::cast_precision_loss)] // exact for the limited sizes
+fn to_vec2(size: WindowSize) -> egui::Vec2 {
+    egui::vec2(size.width as f32, size.height as f32)
 }
 
 const SELECT_BUTTON: egui::Vec2 = egui::vec2(96.0, 20.0);
@@ -55,6 +86,7 @@ struct App {
     model: Model,
     dialog: Option<(Field, Receiver<Option<PathBuf>>)>,
     open_errors: (Sender<String>, Receiver<String>),
+    resize_tracker: ResizeTracker,
 }
 
 impl App {
@@ -66,6 +98,7 @@ impl App {
             ),
             dialog: None,
             open_errors: channel(),
+            resize_tracker: ResizeTracker::default(),
         }
     }
 
@@ -113,6 +146,20 @@ impl App {
         });
     }
 
+    /// Remembers the size of the window once the user is done resizing it.
+    fn track_window_size(&mut self, ctx: &egui::Context) {
+        let Some((size, now)) = ctx.input(resized) else {
+            self.resize_tracker.discard();
+            return;
+        };
+        if let Some(size) = self.resize_tracker.observe(size, now) {
+            self.model.remember_window_size(size);
+        }
+        if self.resize_tracker.is_pending() {
+            ctx.request_repaint_after(Duration::from_secs_f64(SETTLE_TIME));
+        }
+    }
+
     fn poll_dialog(&mut self) {
         let Some((field, receiver)) = &self.dialog else {
             return;
@@ -137,6 +184,7 @@ impl eframe::App for App {
         while let Ok(message) = self.open_errors.1.try_recv() {
             self.model.log.push(LogEntry::Error(message));
         }
+        self.track_window_size(ui.ctx());
         let enabled = self.dialog.is_none();
         let requested = egui::CentralPanel::default()
             .show(ui, |ui| {
@@ -148,6 +196,12 @@ impl eframe::App for App {
             Some(Request::Select(field)) => self.open_dialog(field, ui.ctx(), frame),
             Some(Request::Open(path)) => self.open_file(path, ui.ctx()),
             None => {}
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(size) = self.resize_tracker.flush() {
+            self.model.remember_window_size(size);
         }
     }
 }

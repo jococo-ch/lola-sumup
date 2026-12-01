@@ -208,6 +208,8 @@ The warning is based on their lock files, which may be left over after a crash.
 
 On macOS, the intermediate file should not be edited in Numbers: it does not save xlsx files directly, but needs an export as Excel file.
 
+The size of the window is stored in the settings whenever it has been resized, unless it is maximized or in full screen mode.
+
 The settings are stored in `lola-sumup/settings.toml` within the configuration directory of the user:
 `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS.
 

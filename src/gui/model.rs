@@ -10,6 +10,7 @@ use chrono::{Datelike, NaiveDate};
 use crate::export::export;
 use crate::gui::inputs::{newest_sales_report, newest_transaction_report};
 use crate::gui::settings::{self, LastExport, Selection, Settings};
+use crate::gui::window::WindowSize;
 use crate::prepare::prepare;
 use crate::{derive_month_from_intermediate, intermediate_file, month_in_range};
 
@@ -298,6 +299,18 @@ impl Model {
     fn drop_selection(&mut self) {
         self.is_selected = false;
         self.settings.selection = None;
+    }
+
+    /// The size of the window used last.
+    pub fn window_size(&self) -> WindowSize {
+        self.settings
+            .window
+            .map_or_else(WindowSize::default, WindowSize::limited)
+    }
+
+    pub fn remember_window_size(&mut self, size: WindowSize) {
+        self.settings.window = Some(size);
+        self.save_settings();
     }
 
     fn save_settings(&mut self) {
@@ -1098,5 +1111,34 @@ mod tests {
             .any(|entry| matches!(entry, LogEntry::Warning(m) if m.contains("noch geöffnet")));
         assert_eq!(warned, expected);
         assert_eq!(offered(&model), REPORTS);
+    }
+
+    #[test]
+    fn the_window_size_is_restored_and_survives_other_changes() {
+        let (_dir, settings, mut model) = started();
+        assert_eq!(model.window_size(), WindowSize::default());
+        let size = WindowSize {
+            width: 1000,
+            height: 700,
+        };
+        model.remember_window_size(size);
+        assert_eq!(reopened(&settings, "202611").window_size(), size);
+        model.month = "202610".into();
+        model.month_edited();
+        let model = reopened(&settings, "202612");
+        assert_eq!(model.window_size(), size);
+        assert_ne!(model.work_dir, "");
+    }
+
+    #[test]
+    fn a_window_size_edited_by_hand_is_limited() {
+        let dir = work_dir_with(&[]);
+        let settings = dir.0.join("settings.toml");
+        std::fs::write(&settings, "[window]\nwidth = 1\nheight = 700\n").expect("should write");
+        let expected = WindowSize {
+            width: 560,
+            height: 700,
+        };
+        assert_eq!(reopened(&settings, "202611").window_size(), expected);
     }
 }
