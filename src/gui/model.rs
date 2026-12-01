@@ -7,6 +7,8 @@ use std::thread::JoinHandle;
 use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
+use crate::gui::inputs::{newest_sales_report, newest_transaction_report};
+use crate::gui::settings::{self, Settings};
 use crate::prepare::prepare;
 use crate::{derive_month_from_intermediate, intermediate_file, month_in_range};
 
@@ -16,7 +18,7 @@ pub enum Field {
     SalesReport,
     TransactionReport,
     Intermediate,
-    OutputDir,
+    WorkDir,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,8 +68,10 @@ pub struct Model {
     pub sales_report: String,
     pub transaction_report: String,
     pub intermediate: String,
-    pub output_dir: String,
+    pub work_dir: String,
     pub log: Vec<LogEntry>,
+    settings_path: Option<PathBuf>,
+    applied_work_dir: String,
     worker: Option<Worker>,
 }
 
@@ -116,14 +120,86 @@ impl Model {
         }
     }
 
-    /// Takes over a path selected by the user. The first one also presets the output directory.
+    /// Restores the working directory used last from the settings and looks for the reports in it.
+    pub fn restore(month: String, settings_path: Option<PathBuf>) -> Self {
+        let mut model = Self::for_month(month);
+        let loaded = settings_path
+            .as_deref()
+            .map_or_else(|| Ok(Settings::default()), settings::load);
+        model.settings_path = settings_path;
+        match loaded {
+            Ok(Settings {
+                work_dir: Some(dir),
+            }) if Path::new(&dir).is_dir() => {
+                model.applied_work_dir.clone_from(&dir);
+                model.work_dir = dir;
+                model.fill_in_reports();
+            }
+            Ok(Settings {
+                work_dir: Some(dir),
+            }) => model.log.push(LogEntry::Error(format!(
+                "Der zuletzt verwendete Arbeitsordner wurde nicht gefunden: {dir}"
+            ))),
+            Ok(_) => {}
+            Err(message) => model.log.push(LogEntry::Error(message)),
+        }
+        model
+    }
+
+    /// Takes over a path selected by the user.
     pub fn set_path(&mut self, field: Field, path: &Path) {
         *self.path_mut(field) = path.display().to_string();
-        if self.output_dir.trim().is_empty()
-            && let Some(parent) = path.parent()
-        {
-            self.output_dir = parent.display().to_string();
+        if field == Field::WorkDir {
+            self.apply_work_dir();
         }
+    }
+
+    /// Takes over a working directory typed in by the user, unless it has not changed.
+    pub fn work_dir_edited(&mut self) {
+        if self.work_dir.trim() != self.applied_work_dir {
+            self.apply_work_dir();
+        }
+    }
+
+    /// Looks for the reports of the changed month.
+    pub fn month_edited(&mut self) {
+        self.fill_in_reports();
+    }
+
+    /// Remembers the working directory for the next start and looks for the reports in it.
+    fn apply_work_dir(&mut self) {
+        let dir = self.work_dir.trim().to_string();
+        if !Path::new(&dir).is_dir() {
+            return;
+        }
+        self.applied_work_dir.clone_from(&dir);
+        self.fill_in_reports();
+        if let Some(path) = &self.settings_path {
+            let absolute = std::path::absolute(&dir).map_or(dir, |d| d.display().to_string());
+            let settings = Settings {
+                work_dir: Some(absolute),
+            };
+            if let Err(message) = settings::save(path, &settings) {
+                self.log.push(LogEntry::Error(message));
+            }
+        }
+    }
+
+    /// Replaces both reports, leaving none of another month or directory behind.
+    fn fill_in_reports(&mut self) {
+        let dir = Path::new(self.work_dir.trim());
+        let Ok(month) = month_in_range(self.month.trim()) else {
+            return;
+        };
+        if !dir.is_dir() {
+            return;
+        }
+        let text =
+            |path: Option<PathBuf>| path.map_or_else(String::new, |p| p.display().to_string());
+        let sales_report = text(newest_sales_report(dir, &month));
+        let transaction_report = text(newest_transaction_report(dir, &month));
+        self.sales_report = sales_report;
+        self.transaction_report = transaction_report;
     }
 
     pub fn path_mut(&mut self, field: Field) -> &mut String {
@@ -131,7 +207,7 @@ impl Model {
             Field::SalesReport => &mut self.sales_report,
             Field::TransactionReport => &mut self.transaction_report,
             Field::Intermediate => &mut self.intermediate,
-            Field::OutputDir => &mut self.output_dir,
+            Field::WorkDir => &mut self.work_dir,
         }
     }
 
@@ -143,7 +219,7 @@ impl Model {
     pub fn job(&self, command: Command, ts: &str) -> Result<Job, String> {
         let file =
             |value: &str, article: &str, name: &str| existing(value, article, name, Path::is_file);
-        let output_dir = || existing(&self.output_dir, "den", "Zielordner", Path::is_dir);
+        let output_dir = || existing(&self.work_dir, "den", "Arbeitsordner", Path::is_dir);
         match command {
             Command::Prepare => {
                 let month = month_in_range(self.month.trim())
@@ -303,7 +379,7 @@ mod tests {
             month: "202611".into(),
             sales_report: sales.display().to_string(),
             transaction_report: trx.display().to_string(),
-            output_dir: dir.0.display().to_string(),
+            work_dir: dir.0.display().to_string(),
             ..Model::default()
         }
     }
@@ -316,19 +392,123 @@ mod tests {
         assert_eq!(previous_month(today), expected);
     }
 
+    const SALES: &str = "Verkaufsbericht-2026-11-01_2026-11-30.csv";
+    const TRX: &str = "20261101-20261130-MABC1234-transactions-report.csv";
+    const SALES_OCT: &str = "Verkaufsbericht-2026-10-01_2026-10-31.csv";
+
+    fn work_dir_with(files: &[&str]) -> TempDir {
+        let dir = TempDir::unique("gui_work_dir");
+        for name in files {
+            std::fs::write(dir.0.join(name), "").expect("should write the report");
+        }
+        dir
+    }
+
+    fn reports(model: &Model) -> (&str, &str) {
+        let name = |path: &'static str, value: &str| value.ends_with(path);
+        let pick = |value: &str| {
+            [SALES, TRX, SALES_OCT]
+                .into_iter()
+                .find(|n| name(n, value))
+                .unwrap_or(if value.is_empty() { "" } else { "other" })
+        };
+        (pick(&model.sales_report), pick(&model.transaction_report))
+    }
+
     #[test]
-    fn selecting_an_input_presets_an_empty_output_dir_only() {
-        let mut model = Model::default();
-        model.set_path(Field::SalesReport, Path::new("/a/sales.csv"));
-        model.set_path(Field::TransactionReport, Path::new("/b/trx.csv"));
+    fn a_selected_work_dir_is_restored_together_with_its_reports() {
+        let dir = work_dir_with(&[SALES, TRX]);
+        let settings = dir.0.join("config/settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        assert_eq!((model.work_dir.as_str(), reports(&model)), ("", ("", "")));
+
+        model.set_path(Field::WorkDir, &dir.0);
+        assert_eq!(reports(&model), (SALES, TRX));
+
+        let restored = Model::restore("202611".into(), Some(settings));
+        assert_eq!(restored.work_dir, dir.0.display().to_string());
+        assert_eq!(reports(&restored), (SALES, TRX));
+        assert_eq!(restored.log, []);
+    }
+
+    #[test]
+    fn a_typed_work_dir_is_applied_once_it_exists() {
+        let dir = work_dir_with(&[SALES, TRX]);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.work_dir = "/no/such".into();
+        model.work_dir_edited();
+        assert!(!settings.exists());
+        model.work_dir = dir.0.display().to_string();
+        model.work_dir_edited();
+        assert!(settings.exists());
+        assert_eq!(reports(&model), (SALES, TRX));
+    }
+
+    #[test]
+    fn leaving_the_unchanged_work_dir_keeps_manually_selected_reports() {
+        let dir = work_dir_with(&[SALES, TRX]);
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        model.set_path(Field::SalesReport, Path::new("/a/other.csv"));
+        model.work_dir_edited();
+        assert_eq!(reports(&model), ("other", TRX));
+        assert_eq!(model.work_dir, dir.0.display().to_string());
+    }
+
+    #[test]
+    fn changing_the_month_replaces_the_reports() {
+        let dir = work_dir_with(&[SALES, TRX, SALES_OCT]);
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        let outcomes = ["2026", "202610", "202609", "202611"].map(|month| {
+            model.month = month.into();
+            model.month_edited();
+            let (sales, trx) = reports(&model);
+            (sales.to_string(), trx.to_string())
+        });
+        let expected = [(SALES, TRX), (SALES_OCT, ""), ("", ""), (SALES, TRX)];
         assert_eq!(
-            (
-                model.sales_report.as_str(),
-                model.transaction_report.as_str(),
-                model.output_dir.as_str()
-            ),
-            ("/a/sales.csv", "/b/trx.csv", "/a")
+            outcomes,
+            expected.map(|(s, t)| (s.to_string(), t.to_string()))
         );
+    }
+
+    #[test]
+    fn a_vanished_work_dir_is_reported_but_not_forgotten() {
+        let dir = work_dir_with(&[]);
+        let settings = dir.0.join("settings.toml");
+        std::fs::write(&settings, "work_dir = \"/no/such\"\n").expect("should write");
+        let model = Model::restore("202611".into(), Some(settings.clone()));
+        assert_eq!(
+            model.log,
+            [LogEntry::Error(
+                "Der zuletzt verwendete Arbeitsordner wurde nicht gefunden: /no/such".into()
+            )]
+        );
+        assert_eq!(model.work_dir, "");
+        let text = std::fs::read_to_string(&settings).unwrap_or_default();
+        assert_eq!(text, "work_dir = \"/no/such\"\n");
+    }
+
+    #[test]
+    fn settings_that_cannot_be_read_or_saved_are_reported() {
+        let dir = work_dir_with(&[SALES]);
+        let mut model = Model::restore("202611".into(), Some(dir.0.clone()));
+        assert!(
+            matches!(&model.log[..], [LogEntry::Error(m)] if m.starts_with("Einstellungen nicht lesbar")),
+            "{:?}",
+            model.log
+        );
+        model.log.clear();
+        model.settings_path = Some(dir.0.join(SALES).join("settings.toml"));
+        model.set_path(Field::WorkDir, &dir.0);
+        assert!(
+            matches!(&model.log[..], [LogEntry::Error(m)] if m.starts_with("Einstellungen nicht gespeichert")),
+            "{:?}",
+            model.log
+        );
+        assert_eq!(reports(&model), (SALES, ""));
     }
 
     #[rstest]
@@ -339,8 +519,8 @@ mod tests {
         "/no/such.csv",
         "Transaktionsbericht nicht gefunden: /no/such.csv"
     )]
-    #[case::output(Field::OutputDir, " ", "Bitte den Zielordner auswählen.")]
-    #[case::output_missing(Field::OutputDir, "/no/such", "Zielordner nicht gefunden: /no/such")]
+    #[case::output(Field::WorkDir, " ", "Bitte den Arbeitsordner auswählen.")]
+    #[case::output_missing(Field::WorkDir, "/no/such", "Arbeitsordner nicht gefunden: /no/such")]
     fn invalid_prepare_input_is_reported(
         #[case] field: Field,
         #[case] value: &str,
@@ -351,7 +531,7 @@ mod tests {
         match field {
             Field::SalesReport => model.sales_report = value.into(),
             Field::TransactionReport => model.transaction_report = value.into(),
-            Field::OutputDir => model.output_dir = value.into(),
+            Field::WorkDir => model.work_dir = value.into(),
             Field::Intermediate => model.month = value.into(),
         }
         let message = model.job(Command::Prepare, "ts").err().unwrap_or_default();
@@ -427,5 +607,19 @@ mod tests {
         model.start(Command::Prepare, "t1", || ());
         drop(model);
         assert!(dir.0.join("intermediate_202611_t1.xlsx").exists());
+    }
+
+    #[test]
+    fn a_relative_work_dir_is_remembered_as_an_absolute_one() {
+        let dir = work_dir_with(&[]);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.work_dir = "src".into();
+        model.work_dir_edited();
+        let expected = std::env::current_dir().map(|d| d.join("src").display().to_string());
+        assert_eq!(
+            settings::load(&settings).map(|s| s.work_dir),
+            Ok(expected.ok())
+        );
     }
 }

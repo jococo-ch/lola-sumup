@@ -9,7 +9,9 @@ use rfd::AsyncFileDialog;
 use crate::gui::model::{Command, Field, LogEntry, Model, previous_month};
 use crate::ts_now;
 
+mod inputs;
 mod model;
+mod settings;
 
 /// Opens the window and blocks until the user closes it.
 pub fn run() -> Result<(), Box<dyn Error>> {
@@ -38,7 +40,10 @@ struct App {
 impl App {
     fn new() -> Self {
         Self {
-            model: Model::for_month(previous_month(Local::now().date_naive())),
+            model: Model::restore(
+                previous_month(Local::now().date_naive()),
+                settings::default_path(),
+            ),
             dialog: None,
         }
     }
@@ -47,21 +52,21 @@ impl App {
     /// but awaited on another one to keep the window responsive.
     fn open_dialog(&mut self, field: Field, ctx: &egui::Context, frame: &eframe::Frame) {
         let mut dialog = AsyncFileDialog::new().set_parent(frame);
-        if !self.model.output_dir.trim().is_empty() {
-            dialog = dialog.set_directory(self.model.output_dir.trim());
+        if !self.model.work_dir.trim().is_empty() {
+            dialog = dialog.set_directory(self.model.work_dir.trim());
         }
         dialog = match field {
             Field::SalesReport | Field::TransactionReport => {
                 dialog.add_filter("CSV", &["csv", "CSV"])
             }
             Field::Intermediate => dialog.add_filter("Excel", &["xlsx"]),
-            Field::OutputDir => dialog,
+            Field::WorkDir => dialog,
         };
         let (sender, receiver) = channel();
         self.dialog = Some((field, receiver));
         let ctx = ctx.clone();
         let future: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> =
-            if field == Field::OutputDir {
+            if field == Field::WorkDir {
                 Box::pin(dialog.pick_folder())
             } else {
                 Box::pin(dialog.pick_file())
@@ -114,13 +119,17 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Field> {
     let idle = !model.is_running();
 
     ui.add_enabled_ui(idle, |ui| {
-        path_row(ui, model, Field::OutputDir, &mut requested);
+        path_row(ui, model, Field::WorkDir, &mut requested);
         ui.separator();
         ui.heading("1. Vorbereiten");
         ui.horizontal(|ui| {
             let label = row_label(ui, "Monat (JJJJMM)");
-            ui.add(egui::TextEdit::singleline(&mut model.month).desired_width(80.0))
+            let edit = ui
+                .add(egui::TextEdit::singleline(&mut model.month).desired_width(80.0))
                 .labelled_by(label.id);
+            if edit.changed() {
+                model.month_edited();
+            }
         });
         path_row(ui, model, Field::SalesReport, &mut requested);
         path_row(ui, model, Field::TransactionReport, &mut requested);
@@ -149,7 +158,7 @@ fn label_of(field: Field) -> &'static str {
         Field::SalesReport => "Verkaufsbericht",
         Field::TransactionReport => "Transaktionsbericht",
         Field::Intermediate => "Zwischendatei",
-        Field::OutputDir => "Zielordner",
+        Field::WorkDir => "Arbeitsordner",
     }
 }
 
@@ -164,11 +173,22 @@ fn row_label(ui: &mut egui::Ui, text: &str) -> egui::Response {
 
 fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut Option<Field>) {
     let name = label_of(field);
+    let is_report = matches!(field, Field::SalesReport | Field::TransactionReport);
+    let hint = if is_report && !model.work_dir.trim().is_empty() {
+        "keine passende Datei im Arbeitsordner gefunden"
+    } else {
+        ""
+    };
     ui.horizontal(|ui| {
         let label = row_label(ui, name);
         let width = (ui.available_width() - 110.0).max(100.0);
-        ui.add(egui::TextEdit::singleline(model.path_mut(field)).desired_width(width))
-            .labelled_by(label.id);
+        let text = egui::TextEdit::singleline(model.path_mut(field))
+            .hint_text(hint)
+            .desired_width(width);
+        let edit = ui.add(text).labelled_by(label.id);
+        if field == Field::WorkDir && edit.lost_focus() {
+            model.work_dir_edited();
+        }
         let button = ui.button("Auswählen…");
         button.widget_info(|| {
             egui::WidgetInfo::labeled(
@@ -211,7 +231,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use egui_kittest::Harness;
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use pretty_assertions::assert_eq;
     use rstest::rstest;
 
@@ -252,7 +272,7 @@ mod tests {
         let mut model = Model::for_month("202611".into());
         model.sales_report = sales.display().to_string();
         model.transaction_report = trx.display().to_string();
-        model.output_dir = dir.0.display().to_string();
+        model.work_dir = dir.0.display().to_string();
         let mut harness = harness(model);
 
         click_and_wait(&mut harness, "Zwischendatei erstellen");
@@ -293,7 +313,7 @@ mod tests {
     #[case("Verkaufsbericht auswählen", Field::SalesReport)]
     #[case("Transaktionsbericht auswählen", Field::TransactionReport)]
     #[case("Zwischendatei auswählen", Field::Intermediate)]
-    #[case("Zielordner auswählen", Field::OutputDir)]
+    #[case("Arbeitsordner auswählen", Field::WorkDir)]
     fn a_path_can_be_requested(#[case] label: &str, #[case] expected: Field) {
         let mut harness = harness(Model::default());
         let found = harness.query_by_label(label).is_some();
@@ -301,5 +321,58 @@ mod tests {
         harness.get_by_label(label).click();
         harness.run_steps(2);
         assert_eq!(harness.state().1, Some(expected));
+    }
+
+    fn type_into(harness: &mut Harness<'static, State>, label: &str, text: &str) {
+        let field = harness.get_by_role_and_label(egui::accesskit::Role::TextInput, label);
+        field.focus();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::TextInput, label)
+            .type_text(text);
+        harness.run_steps(2);
+    }
+
+    #[test]
+    fn typed_work_dir_and_month_fill_in_the_reports() {
+        let dir = TempDir::unique("gui_typed");
+        let report = dir.0.join("Verkaufsbericht-2026-11-01_2026-11-30.csv");
+        std::fs::write(&report, "").expect("should write the report");
+        let mut harness = harness(Model::for_month("20261".into()));
+
+        type_into(&mut harness, "Arbeitsordner", &dir.0.display().to_string());
+        harness.key_press(egui::Key::Enter);
+        harness.run_steps(2);
+        assert_eq!(harness.state().0.sales_report, "");
+
+        type_into(&mut harness, "Monat (JJJJMM)", "1");
+        assert_eq!(harness.state().0.month, "202611");
+        assert_eq!(harness.state().0.sales_report, report.display().to_string());
+
+        harness.state_mut().0.work_dir.clear();
+        harness.state_mut().0.sales_report.clear();
+        type_into(
+            &mut harness,
+            "Arbeitsordner",
+            &format!("{}/.", dir.0.display()),
+        );
+        harness.key_press(egui::Key::Enter);
+        harness.run_steps(2);
+        assert!(harness.state().0.sales_report.ends_with("2026-11-30.csv"));
+    }
+
+    #[test]
+    fn a_report_that_is_not_found_is_explained() {
+        let mut model = Model::for_month("202611".into());
+        model.work_dir = "/tmp".into();
+        let harness = harness(model);
+        let hints = harness
+            .query_all_by_role(egui::accesskit::Role::TextInput)
+            .filter(|node| {
+                node.accesskit_node().placeholder()
+                    == Some("keine passende Datei im Arbeitsordner gefunden")
+            })
+            .count();
+        assert_eq!(hints, 2);
     }
 }
