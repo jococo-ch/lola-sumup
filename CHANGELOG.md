@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6](https://github.com/jococo-ch/lola-sumup/compare/v0.5.5...v0.5.6) - 2026-12-01
+
+### Added
+
+- [#14] add a window to prepare and export ([#615](https://github.com/jococo-ch/lola-sumup/pull/615))
+- [#14] add --output-dir and return messages and errors to the caller ([#614](https://github.com/jococo-ch/lola-sumup/pull/614))
+
+### Fixed
+
+- [#14] accept an intermediate file given with its path ([#613](https://github.com/jococo-ch/lola-sumup/pull/613))
+- reject an owner that does not suit the topic ([#611](https://github.com/jococo-ch/lola-sumup/pull/611))
+
 ## [0.5.5](https://github.com/jococo-ch/lola-sumup/compare/v0.5.4...v0.5.5) - 2026-12-01
 
 ### Fixed
