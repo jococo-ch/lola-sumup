@@ -108,7 +108,7 @@ fn process_input(
     let raw_txr_df = CsvReadOptions::default()
         .with_has_header(true)
         .with_infer_schema_length(Some(1500))
-        .with_parse_options(CsvParseOptions::default().with_separator(b','))
+        .with_parse_options(CsvParseOptions::default().with_separator(b';'))
         .try_into_reader_with_file_path(Some(transaction_report.into()))?
         .finish()?;
     let txr_df = normalize_transaction_report(&raw_txr_df)?;
@@ -117,14 +117,43 @@ fn process_input(
     combine_input_dfs(&sr_df, &txr_df)
 }
 
-/// Reduces the raw transaction report to the columns in use.
+/// Normalizes the raw transaction report: see README, section "Expected input files".
 fn normalize_transaction_report(raw_txr_df: &DataFrame) -> PolarsResult<DataFrame> {
+    let timestamp_format = "%Y-%m-%d %H:%M:%S";
+    let local_timezone = TimeZone::opt_try_new(Some("Europe/Zurich"))?
+        .ok_or_else(|| polars_err!(ComputeError: "Time zone Europe/Zurich is not available"))?;
     raw_txr_df
         .clone()
         .lazy()
+        .filter(
+            col("Transaktionsart")
+                .eq(lit("Zahlung"))
+                .and(col("Zahlungsmethode").neq_missing(lit("CASH"))),
+        )
+        .with_column(
+            col("Zeitstempel")
+                .str()
+                .to_datetime(
+                    Some(TimeUnit::Milliseconds),
+                    None,
+                    StrptimeOptions {
+                        format: Some(timestamp_format.into()),
+                        strict: true,
+                        exact: true,
+                        ..Default::default()
+                    },
+                    lit("raise"),
+                )
+                .dt()
+                .replace_time_zone(Some(TimeZone::UTC), lit("raise"), NonExistent::Raise)
+                .dt()
+                .convert_time_zone(local_timezone)
+                .dt()
+                .to_string(timestamp_format),
+        )
         .select([
             col("Zeitstempel"),
-            col("Transaktionscode").alias("Referenz"),
+            col("Referenz"),
             col("Transaktionsart"),
             col("Status"),
             col("Beschreibung"),
@@ -774,12 +803,12 @@ mod tests {
 
     use crate::test_fixtures::{
         intermediate_df_01, intermediate_df_07, intermediate_df_09, intermediate_df_11,
-        intermediate_df_12, intermediate_df_13, sales_report_df_01, sales_report_df_02,
-        sales_report_df_07, sales_report_df_09, sales_report_df_09legacy, sales_report_df_10,
-        sales_report_df_11, sales_report_df_12, sales_report_df_13, transaction_report_df_01,
-        transaction_report_df_02, transaction_report_df_07, transaction_report_df_09,
-        transaction_report_df_10, transaction_report_df_11, transaction_report_df_12,
-        transaction_report_df_13,
+        intermediate_df_12, intermediate_df_13, raw_transaction_report, sales_report_df_01,
+        sales_report_df_02, sales_report_df_07, sales_report_df_09, sales_report_df_09legacy,
+        sales_report_df_10, sales_report_df_11, sales_report_df_12, sales_report_df_13,
+        transaction_report_df_01, transaction_report_df_02, transaction_report_df_07,
+        transaction_report_df_09, transaction_report_df_10, transaction_report_df_11,
+        transaction_report_df_12, transaction_report_df_13,
     };
     use crate::test_utils::assert_dataframe;
 
@@ -922,6 +951,120 @@ mod tests {
         let out = combine_input_dfs(&sales_report_df_13, &transaction_report_df_13)
             .expect("should be able to combine input dfs");
         assert_dataframe(&out, &intermediate_df_13);
+    }
+
+    #[rstest]
+    #[case::winter_time("2026-11-03 11:30:15", "2026-11-03 12:30:15")]
+    #[case::summer_time("2026-09-03 10:30:15", "2026-09-03 12:30:15")]
+    #[case::before_switch_to_winter_time("2026-10-25 00:59:59", "2026-10-25 02:59:59")]
+    #[case::after_switch_to_winter_time("2026-10-25 01:00:00", "2026-10-25 02:00:00")]
+    #[case::next_local_day("2026-11-03 23:30:00", "2026-11-04 00:30:00")]
+    fn test_normalize_transaction_report_converts_utc_to_local_time(
+        #[case] utc: &str,
+        #[case] expected_local: &str,
+    ) {
+        let raw = raw_transaction_report(&[("T1", utc, "Zahlung", Some("POS"), 16.0)]);
+        let out = normalize_transaction_report(&raw).expect("should be able to normalize");
+        let actual = out.column("Zeitstempel").unwrap().str().unwrap().get(0);
+        assert_eq!(actual, Some(expected_local));
+    }
+
+    #[rstest]
+    #[case::card_payment("Zahlung", Some("POS"), 1)]
+    #[case::payment_without_method("Zahlung", None, 1)]
+    #[case::cash_payment("Zahlung", Some("CASH"), 0)]
+    #[case::refund("Rückerstattung", None, 0)]
+    fn test_normalize_transaction_report_keeps_non_cash_payments_only(
+        #[case] transaction_type: &str,
+        #[case] payment_method: Option<&str>,
+        #[case] expected_rows: usize,
+    ) {
+        let raw = raw_transaction_report(&[(
+            "T1",
+            "2026-11-03 11:30:15",
+            transaction_type,
+            payment_method,
+            16.0,
+        )]);
+        let out = normalize_transaction_report(&raw).expect("should be able to normalize");
+        assert_eq!(out.height(), expected_rows);
+    }
+
+    const SALES_HEADER: &str = "Datum,Typ,Transaktionsnummer,Zahlungsmethode,Menge,Beschreibung,Kategorie,Artikelnummer,Währung,Preis vor Rabatt,Rabatt,Preis (brutto),Preis (netto),Steuer,Steuersatz,Konto,Refund Reason";
+    const CASH_SALE: &str = "\"03.11.2026, 12:31\",Verkauf,T1,Bar,1,Kaffee,Heissgetränke,,CHF,3.50,0.00,3.50,3.50,0.00,,a@b.ch,";
+    const CARD_SALE: &str = "\"03.11.2026, 14:30\",Verkauf,T2,Visa - Debitkarte,1,Kaffee,Heissgetränke,,CHF,4.00,0.00,4.00,4.00,0.00,,a@b.ch,";
+    const TRX_HEADER: &str = "Konto;Zeitstempel;Richtung;Referenz;Transaktionsart;Status;Kartensystem;Letzte 4 Ziffern der Karte;Kartentyp;Zahlungsmethode;Eingabemodus;Autorisierungscode;Beschreibung;Währung;Betrag;Gebührenbetrag;Auszahlungs-ID";
+    const CASH_TRX: &str = "a@b.ch;2026-11-03 11:31:10;CREDIT;T1;Zahlung;Erfolgreich;;;;CASH;;;1 x Kaffee, 1 x foo;CHF;3.50;0.00;";
+    const CARD_TRX: &str = "a@b.ch;2026-11-03 13:30:20;CREDIT;T2;Zahlung;Erfolgreich;VISA;1234;DEBIT;POS;CHIP;ABC123;1 x Kaffee;CHF;4.00;0.10;xxx";
+    const FAILED_TRX: &str = "a@b.ch;2026-11-03 13:29:20;CREDIT;T3;Zahlung;Fehlgeschlagen;;;;POS;;;1 x Kaffee;CHF;4.00;0.00;";
+
+    fn process_csv(name: &str, sales: &[&str], trx: &[&str]) -> Result<DataFrame, Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("lola-sumup-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let sales_path = dir.join("sales.csv");
+        let trx_path = dir.join("trx.csv");
+        std::fs::write(
+            &sales_path,
+            [&[SALES_HEADER], sales].concat().join("\n") + "\n",
+        )?;
+        std::fs::write(&trx_path, [&[TRX_HEADER], trx].concat().join("\n") + "\n")?;
+        let result = process_input(&sales_path, &trx_path);
+        std::fs::remove_dir_all(&dir)?;
+        result
+    }
+
+    #[rstest]
+    #[case::cash_and_card("mixed", &[CASH_SALE, CARD_SALE], &[CASH_TRX, CARD_TRX, FAILED_TRX], &[("12:31:00", "MiTi", None), ("14:30:20", "Cafe", Some(0.1))])]
+    #[case::cash_only("cash", &[CASH_SALE], &[CASH_TRX], &[("12:31:00", "MiTi", None)])]
+    #[case::empty_transaction_report("empty", &[CASH_SALE], &[], &[("12:31:00", "MiTi", None)])]
+    fn test_process_input_with_transaction_report(
+        #[case] name: &str,
+        #[case] sales: &[&str],
+        #[case] trx: &[&str],
+        #[case] expected: &[(&str, &str, Option<f64>)],
+    ) {
+        let actual = process_csv(name, sales, trx).and_then(|df| {
+            let time = df.column("Time")?.cast(&DataType::String)?;
+            let commission = df.column("Commission")?.cast(&DataType::Float64)?;
+            let topic = df.column("Topic")?.str()?.clone();
+            (0..df.height())
+                .map(|n| {
+                    Ok((
+                        time.str()?
+                            .get(n)
+                            .unwrap_or_default()
+                            .chars()
+                            .take(8)
+                            .collect::<String>(),
+                        topic.get(n).unwrap_or_default().to_string(),
+                        commission.f64()?.get(n),
+                    ))
+                })
+                .collect::<Result<Vec<_>, Box<dyn Error>>>()
+        });
+        let expected: Vec<_> = expected
+            .iter()
+            .map(|(time, topic, commission)| {
+                ((*time).to_string(), (*topic).to_string(), *commission)
+            })
+            .collect();
+        assert_eq!(actual.map_err(|e| e.to_string()), Ok(expected));
+    }
+
+    #[rstest]
+    #[case::missing_in_transaction_report("no_trx", &[CASH_SALE, CARD_SALE], &[CASH_TRX])]
+    #[case::missing_in_sales_report("no_sale", &[CASH_SALE], &[CASH_TRX, CARD_TRX])]
+    fn test_process_input_fails_on_missing_card_transaction(
+        #[case] name: &str,
+        #[case] sales: &[&str],
+        #[case] trx: &[&str],
+    ) {
+        let message =
+            process_csv(name, sales, trx).map_or_else(|e| e.to_string(), |_| String::new());
+        assert!(
+            message.contains("Some Transaktionsnummer missing"),
+            "unexpected outcome: {message}"
+        );
     }
 
     #[fixture]

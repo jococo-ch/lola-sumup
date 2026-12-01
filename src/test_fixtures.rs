@@ -1476,3 +1476,31 @@ pub fn intermediate_df_13(
     .expect("valid intermediate dataframe 13")
 }
 //end region
+
+//region raw transaction report
+/// Raw transaction report as delivered by sumup as of November 2026, with one row per
+/// (`Referenz`, `Zeitstempel`, `Transaktionsart`, `Zahlungsmethode`, `Betrag`).
+pub fn raw_transaction_report(rows: &[(&str, &str, &str, Option<&str>, f64)]) -> DataFrame {
+    let n = rows.len();
+    df!(
+        "Konto" => vec!["a@b.ch"; n],
+        "Zeitstempel" => rows.iter().map(|r| r.1).collect::<Vec<_>>(),
+        "Richtung" => rows.iter().map(|r| if r.2 == "Zahlung" { "CREDIT" } else { "DEBIT" }).collect::<Vec<_>>(),
+        "Referenz" => rows.iter().map(|r| r.0).collect::<Vec<_>>(),
+        "Transaktionsart" => rows.iter().map(|r| r.2).collect::<Vec<_>>(),
+        "Status" => vec!["Erfolgreich"; n],
+        "Kartensystem" => vec![None::<&str>; n],
+        "Letzte 4 Ziffern der Karte" => vec![None::<i64>; n],
+        "Kartentyp" => vec![None::<&str>; n],
+        "Zahlungsmethode" => rows.iter().map(|r| r.3).collect::<Vec<_>>(),
+        "Eingabemodus" => vec![None::<&str>; n],
+        "Autorisierungscode" => vec![None::<&str>; n],
+        "Beschreibung" => vec!["foo"; n],
+        "Währung" => vec!["CHF"; n],
+        "Betrag" => rows.iter().map(|r| r.4).collect::<Vec<_>>(),
+        "Gebührenbetrag" => vec![0.24; n],
+        "Auszahlungs-ID" => vec![None::<&str>; n],
+    )
+    .expect("valid raw transaction report")
+}
+//endregion
