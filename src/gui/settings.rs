@@ -7,6 +7,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub work_dir: Option<String>,
+    pub selection: Option<Selection>,
+}
+
+/// The reports in use once the user has selected at least one of them explicitly.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Selection {
+    pub month: String,
+    pub sales_report: Option<String>,
+    pub transaction_report: Option<String>,
 }
 
 /// Loads the settings from `path`, the defaults if there is no such file yet.
@@ -57,6 +66,7 @@ mod tests {
         for work_dir in ["/a/b", "/mit \"Anführung\"/ü"] {
             let settings = Settings {
                 work_dir: Some(work_dir.into()),
+                ..Settings::default()
             };
             assert_eq!(save(&path, &settings), Ok(()));
             assert_eq!(load(&path), Ok(settings));
@@ -71,6 +81,7 @@ mod tests {
         let path = dir.0.join("settings.toml");
         let settings = Settings {
             work_dir: Some("/a/b".into()),
+            ..Settings::default()
         };
         assert_eq!(save(&path, &settings), Ok(()));
         assert_eq!(
@@ -99,5 +110,21 @@ mod tests {
     #[test]
     fn the_default_path_is_specific_to_the_program() {
         assert!(default_path().is_some_and(|path| path.ends_with("lola-sumup/settings.toml")));
+    }
+
+    #[test]
+    fn a_file_without_selection_can_be_loaded_and_one_with_it_survives() {
+        let dir = TempDir::unique("settings");
+        let path = dir.0.join("settings.toml");
+        std::fs::write(&path, "work_dir = \"/a/b\"\n").expect("should write");
+        let mut settings = load(&path).unwrap_or_default();
+        assert_eq!(settings.work_dir.as_deref(), Some("/a/b"));
+        settings.selection = Some(Selection {
+            month: "202611".into(),
+            sales_report: Some("/a/b/s.csv".into()),
+            transaction_report: None,
+        });
+        assert_eq!(save(&path, &settings), Ok(()));
+        assert_eq!(load(&path), Ok(settings));
     }
 }

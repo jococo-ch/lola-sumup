@@ -186,8 +186,12 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
             .hint_text(hint)
             .desired_width(width);
         let edit = ui.add(text).labelled_by(label.id);
-        if field == Field::WorkDir && edit.lost_focus() {
-            model.work_dir_edited();
+        if edit.lost_focus() {
+            match field {
+                Field::WorkDir => model.work_dir_edited(),
+                Field::SalesReport | Field::TransactionReport => model.report_edited(),
+                Field::Intermediate => {}
+            }
         }
         let button = ui.button("Auswählen…");
         button.widget_info(|| {
@@ -374,5 +378,25 @@ mod tests {
             })
             .count();
         assert_eq!(hints, 2);
+    }
+
+    #[test]
+    fn a_typed_report_is_kept_when_leaving_the_work_dir() {
+        let dir = TempDir::unique("gui_typed_report");
+        let (sales, _) = write_sample_reports(&dir.0);
+        let settings = dir.0.join("settings.toml");
+        let mut harness = harness(Model::restore("202611".into(), Some(settings.clone())));
+        type_into(
+            &mut harness,
+            "Verkaufsbericht",
+            &sales.display().to_string(),
+        );
+        harness.key_press(egui::Key::Enter);
+        harness.run_steps(2);
+        let saved = settings::load(&settings).unwrap_or_default().selection;
+        assert_eq!(
+            saved.and_then(|s| s.sales_report),
+            Some(sales.display().to_string())
+        );
     }
 }

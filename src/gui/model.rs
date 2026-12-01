@@ -8,7 +8,7 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
 use crate::gui::inputs::{newest_sales_report, newest_transaction_report};
-use crate::gui::settings::{self, Settings};
+use crate::gui::settings::{self, Selection, Settings};
 use crate::prepare::prepare;
 use crate::{derive_month_from_intermediate, intermediate_file, month_in_range};
 
@@ -71,7 +71,11 @@ pub struct Model {
     pub work_dir: String,
     pub log: Vec<LogEntry>,
     settings_path: Option<PathBuf>,
+    settings: Settings,
     applied_work_dir: String,
+    applied_month: String,
+    applied_reports: [String; 2],
+    is_selected: bool,
     worker: Option<Worker>,
 }
 
@@ -115,91 +119,146 @@ impl Job {
 impl Model {
     pub fn for_month(month: String) -> Self {
         Self {
+            applied_month: month.clone(),
             month,
             ..Self::default()
         }
     }
 
-    /// Restores the working directory used last from the settings and looks for the reports in it.
+    /// Restores the working directory and the selected reports from the settings.
+    /// What was not selected or does not exist anymore is looked for in the working directory.
     pub fn restore(month: String, settings_path: Option<PathBuf>) -> Self {
         let mut model = Self::for_month(month);
-        let loaded = settings_path
-            .as_deref()
-            .map_or_else(|| Ok(Settings::default()), settings::load);
+        match settings_path.as_deref().map(settings::load) {
+            Some(Ok(settings)) => model.settings = settings,
+            Some(Err(message)) => model.log.push(LogEntry::Error(message)),
+            None => {}
+        }
         model.settings_path = settings_path;
-        match loaded {
-            Ok(Settings {
-                work_dir: Some(dir),
-            }) if Path::new(&dir).is_dir() => {
+        if let Some(dir) = model.settings.work_dir.clone() {
+            if Path::new(&dir).is_dir() {
                 model.applied_work_dir.clone_from(&dir);
                 model.work_dir = dir;
-                model.fill_in_reports();
+            } else {
+                model.log.push(LogEntry::Error(format!(
+                    "Der zuletzt verwendete Arbeitsordner wurde nicht gefunden: {dir}"
+                )));
             }
-            Ok(Settings {
-                work_dir: Some(dir),
-            }) => model.log.push(LogEntry::Error(format!(
-                "Der zuletzt verwendete Arbeitsordner wurde nicht gefunden: {dir}"
-            ))),
-            Ok(_) => {}
-            Err(message) => model.log.push(LogEntry::Error(message)),
         }
+        model.fill_in_reports();
+        model.restore_selection();
         model
+    }
+
+    /// Restores the selected reports still existing. They are bound to the month they were selected for:
+    /// the month is preset at each start, and must not be combined with the reports of another one.
+    fn restore_selection(&mut self) {
+        let Some(selection) = self.settings.selection.clone() else {
+            return;
+        };
+        if selection.month != self.applied_month {
+            return;
+        }
+        let existing = |path: Option<String>| path.filter(|p| Path::new(p).is_file());
+        if let Some(path) = existing(selection.sales_report) {
+            self.sales_report = path;
+            self.is_selected = true;
+        }
+        if let Some(path) = existing(selection.transaction_report) {
+            self.transaction_report = path;
+            self.is_selected = true;
+        }
+        self.applied_reports = self.reports();
     }
 
     /// Takes over a path selected by the user.
     pub fn set_path(&mut self, field: Field, path: &Path) {
         *self.path_mut(field) = path.display().to_string();
-        if field == Field::WorkDir {
-            self.apply_work_dir();
+        match field {
+            Field::WorkDir => self.work_dir_edited(),
+            Field::SalesReport | Field::TransactionReport => self.remember_selection(),
+            Field::Intermediate => {}
         }
     }
 
-    /// Takes over a working directory typed in by the user, unless it has not changed.
+    /// Takes over the working directory if it exists. A changed one drops the selected reports.
     pub fn work_dir_edited(&mut self) {
-        if self.work_dir.trim() != self.applied_work_dir {
-            self.apply_work_dir();
-        }
-    }
-
-    /// Looks for the reports of the changed month.
-    pub fn month_edited(&mut self) {
-        self.fill_in_reports();
-    }
-
-    /// Remembers the working directory for the next start and looks for the reports in it.
-    fn apply_work_dir(&mut self) {
         let dir = self.work_dir.trim().to_string();
         if !Path::new(&dir).is_dir() {
             return;
         }
-        self.applied_work_dir.clone_from(&dir);
-        self.fill_in_reports();
-        if let Some(path) = &self.settings_path {
-            let absolute = std::path::absolute(&dir).map_or(dir, |d| d.display().to_string());
-            let settings = Settings {
-                work_dir: Some(absolute),
-            };
-            if let Err(message) = settings::save(path, &settings) {
-                self.log.push(LogEntry::Error(message));
-            }
+        if dir != self.applied_work_dir {
+            self.drop_selection();
+            self.applied_work_dir.clone_from(&dir);
         }
+        if !self.is_selected {
+            self.fill_in_reports();
+        }
+        self.settings.work_dir = Some(absolute(&dir));
+        self.save_settings();
+    }
+
+    /// Takes over the reports typed in by the user, unless they have not changed.
+    pub fn report_edited(&mut self) {
+        if self.reports() != self.applied_reports {
+            self.remember_selection();
+        }
+    }
+
+    /// Takes over a valid month. A changed one drops the selected reports.
+    pub fn month_edited(&mut self) {
+        let Ok(month) = month_in_range(self.month.trim()) else {
+            return;
+        };
+        if month != self.applied_month {
+            self.applied_month = month;
+            self.drop_selection();
+            self.fill_in_reports();
+            self.save_settings();
+        }
+    }
+
+    /// Pins both reports, as they belong together even if only one has been selected.
+    fn remember_selection(&mut self) {
+        let existing =
+            |path: &str| Some(absolute(path.trim())).filter(|path| Path::new(path).is_file());
+        self.is_selected = true;
+        self.applied_reports = self.reports();
+        self.settings.selection = Some(Selection {
+            month: self.applied_month.clone(),
+            sales_report: existing(&self.sales_report),
+            transaction_report: existing(&self.transaction_report),
+        });
+        self.save_settings();
+    }
+
+    fn drop_selection(&mut self) {
+        self.is_selected = false;
+        self.settings.selection = None;
+    }
+
+    fn save_settings(&mut self) {
+        if let Some(path) = &self.settings_path
+            && let Err(message) = settings::save(path, &self.settings)
+        {
+            self.log.push(LogEntry::Error(message));
+        }
+    }
+
+    fn reports(&self) -> [String; 2] {
+        [self.sales_report.clone(), self.transaction_report.clone()]
     }
 
     /// Replaces both reports, leaving none of another month or directory behind.
     fn fill_in_reports(&mut self) {
-        let dir = Path::new(self.work_dir.trim());
-        let Ok(month) = month_in_range(self.month.trim()) else {
-            return;
-        };
-        if !dir.is_dir() {
-            return;
-        }
+        let dir = Path::new(&self.applied_work_dir);
         let text =
             |path: Option<PathBuf>| path.map_or_else(String::new, |p| p.display().to_string());
-        let sales_report = text(newest_sales_report(dir, &month));
-        let transaction_report = text(newest_transaction_report(dir, &month));
+        let sales_report = text(newest_sales_report(dir, &self.applied_month));
+        let transaction_report = text(newest_transaction_report(dir, &self.applied_month));
         self.sales_report = sales_report;
         self.transaction_report = transaction_report;
+        self.applied_reports = self.reports();
     }
 
     pub fn path_mut(&mut self, field: Field) -> &mut String {
@@ -334,6 +393,10 @@ fn run_guarded(
         Err(format!("Unerwarteter Fehler: {reason}"))
     });
     send(Event::Finished(result));
+}
+
+fn absolute(path: &str) -> String {
+    std::path::absolute(path).map_or_else(|_| path.into(), |p| p.display().to_string())
 }
 
 fn existing(
@@ -621,5 +684,164 @@ mod tests {
             settings::load(&settings).map(|s| s.work_dir),
             Ok(expected.ok())
         );
+    }
+
+    const SALES_OLD: &str = "my-sales.csv";
+    const TRX_OLD: &str = "my-trx.csv";
+    const TRX_OCT: &str = "20261001-20261031-MABC1234-transactions-report.csv";
+
+    /// A started window with the working directory selected, and the path of its settings.
+    fn started() -> (TempDir, PathBuf, Model) {
+        let dir = work_dir_with(&[SALES, TRX, SALES_OCT, TRX_OCT, SALES_OLD, TRX_OLD]);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.set_path(Field::WorkDir, &dir.0);
+        (dir, settings, model)
+    }
+
+    fn names(model: &Model) -> [String; 2] {
+        [&model.sales_report, &model.transaction_report].map(|path| {
+            Path::new(path)
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        })
+    }
+
+    fn restored(settings: &Path, month: &str) -> [String; 2] {
+        names(&Model::restore(month.into(), Some(settings.into())))
+    }
+
+    #[rstest]
+    #[case::sales(&[(Field::SalesReport, SALES_OLD)], [SALES_OLD, TRX])]
+    #[case::transactions(&[(Field::TransactionReport, TRX_OLD)], [SALES, TRX_OLD])]
+    #[case::both(&[(Field::SalesReport, SALES_OLD), (Field::TransactionReport, TRX_OLD)], [SALES_OLD, TRX_OLD])]
+    fn selecting_a_report_pins_both(
+        #[case] selected: &[(Field, &str)],
+        #[case] expected: [&str; 2],
+    ) {
+        let (dir, settings, mut model) = started();
+        for (field, name) in selected {
+            model.set_path(*field, &dir.0.join(name));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        for newer in [SALES, TRX] {
+            let name = newer.replace(".csv", " (1).csv");
+            std::fs::write(dir.0.join(name), "").expect("should write");
+        }
+        assert_eq!(restored(&settings, "202611"), expected);
+    }
+
+    #[test]
+    fn without_a_selection_the_newest_reports_are_used_at_the_next_start() {
+        let (dir, settings, model) = started();
+        assert_eq!(names(&model), [SALES, TRX]);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let newer = TRX.replace(".csv", " (1).csv");
+        std::fs::write(dir.0.join(&newer), "").expect("should write");
+        assert_eq!(restored(&settings, "202611"), [SALES, newer.as_str()]);
+    }
+
+    #[test]
+    fn a_typed_report_is_pinned_as_well() {
+        let (dir, settings, mut model) = started();
+        model.report_edited();
+        assert_eq!(settings::load(&settings).map(|s| s.selection), Ok(None));
+        model.sales_report = dir.0.join(SALES_OLD).display().to_string();
+        model.report_edited();
+        assert_eq!(restored(&settings, "202611"), [SALES_OLD, TRX]);
+    }
+
+    #[test]
+    fn selecting_the_same_work_dir_or_retyping_the_month_keeps_the_selection() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        model.set_path(Field::WorkDir, &dir.0);
+        for month in ["20261", "202611"] {
+            model.month = month.into();
+            model.month_edited();
+        }
+        assert_eq!(names(&model), [SALES_OLD, TRX]);
+        assert_eq!(restored(&settings, "202611"), [SALES_OLD, TRX]);
+    }
+
+    #[test]
+    fn changing_the_month_drops_the_selection() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        model.month = "202610".into();
+        model.month_edited();
+        assert_eq!(names(&model), [SALES_OCT, TRX_OCT]);
+        model.month = "202611".into();
+        model.month_edited();
+        assert_eq!(names(&model), [SALES, TRX]);
+        assert_eq!(restored(&settings, "202611"), [SALES, TRX]);
+    }
+
+    #[test]
+    fn changing_the_month_without_a_work_dir_empties_the_reports() {
+        let (dir, _, _) = started();
+        let mut model = Model::restore("202611".into(), None);
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        model.month = "202610".into();
+        model.month_edited();
+        assert_eq!(names(&model), ["", ""]);
+    }
+
+    #[test]
+    fn changing_the_work_dir_drops_the_selection() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        let other = work_dir_with(&[TRX]);
+        model.set_path(Field::WorkDir, &other.0);
+        assert_eq!(names(&model), ["", TRX]);
+        assert_eq!(restored(&settings, "202611"), ["", TRX]);
+    }
+
+    #[test]
+    fn a_selection_for_another_month_is_not_restored() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        assert_eq!(restored(&settings, "202610"), [SALES_OCT, TRX_OCT]);
+    }
+
+    #[test]
+    fn a_vanished_selected_report_falls_back_to_the_newest_one() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        model.set_path(Field::TransactionReport, &dir.0.join(TRX_OLD));
+        std::fs::remove_file(dir.0.join(SALES_OLD)).expect("should remove");
+        assert_eq!(restored(&settings, "202611"), [SALES, TRX_OLD]);
+    }
+
+    #[test]
+    fn existing_selected_reports_are_restored_even_if_the_work_dir_vanished() {
+        let (_dir, settings, mut model) = started();
+        let elsewhere = work_dir_with(&[SALES_OLD]);
+        let gone = work_dir_with(&[TRX]);
+        model.set_path(Field::WorkDir, &gone.0);
+        model.set_path(Field::SalesReport, &elsewhere.0.join(SALES_OLD));
+        drop(gone);
+        assert_eq!(restored(&settings, "202611"), [SALES_OLD, ""]);
+    }
+
+    #[test]
+    fn a_restored_selection_stays_explicit() {
+        let (dir, settings, mut model) = started();
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        let mut model = Model::restore("202611".into(), Some(settings));
+        model.set_path(Field::WorkDir, &dir.0);
+        assert_eq!(names(&model), [SALES_OLD, TRX]);
+    }
+
+    #[test]
+    fn a_vanished_work_dir_survives_selecting_a_report() {
+        let dir = work_dir_with(&[SALES_OLD]);
+        let settings = dir.0.join("settings.toml");
+        std::fs::write(&settings, "work_dir = \"/no/such\"\n").expect("should write");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.set_path(Field::SalesReport, &dir.0.join(SALES_OLD));
+        let saved = settings::load(&settings).unwrap_or_default();
+        assert_eq!(saved.work_dir.as_deref(), Some("/no/such"));
+        assert!(saved.selection.is_some());
     }
 }

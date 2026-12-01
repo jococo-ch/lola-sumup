@@ -48,7 +48,7 @@ README and code must always describe the same program.
 | `src/gui.rs` | The egui window: form, file dialogs, log |
 | `src/gui/model.rs` | State of the form, validation and background jobs, without any window |
 | `src/gui/inputs.rs` | Finds the newest reports of a month in the working directory |
-| `src/gui/settings.rs` | Remembers the working directory (`settings.toml`) |
+| `src/gui/settings.rs` | Remembers the working directory and the selected reports (`settings.toml`) |
 | `src/report_log.rs` | German console messages |
 | `src/test_fixtures.rs`, `src/test_utils.rs` | rstest fixtures, `assert_dataframe`; test-only |
 | `samples/` | Small sample inputs |

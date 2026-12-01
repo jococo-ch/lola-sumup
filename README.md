@@ -180,19 +180,23 @@ listing the underlying transactions from the intermediate file.
 
 `lola-sumup gui` opens a window (in German) offering both steps. It runs on Linux and macOS.
 
-- `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start.
+- `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
 - `1. Vorbereiten`: The prepare step. The month is preset to the previous month. Both reports are preset from the `Arbeitsordner`, see below.
 - `2. Exportieren`: The export step. The intermediate file is preset once it has been created. The month is derived from its file name.
 
 Messages, warnings and errors are shown in the lower part of the window. Closing the window while a step is running
 lets that step complete first.
 
-The reports are looked up whenever the window starts or the month or the `Arbeitsordner` changes. Subdirectories are not searched.
+The reports are looked up when the window starts and whenever the month or the `Arbeitsordner` changes. Subdirectories are not searched.
 Of the files covering days of the selected month only, the most recently modified one is taken, whatever follows the part shown here
 (upper and lower case do not matter). If there is none, the field is left empty.
 
 - Sales report: `Verkaufsbericht-2026-11-01_2026-11-30*.csv`
 - Transaction report: `20261101-20261130-*transactions-report*.csv`
+
+Once a report has been selected or typed in, both reports are kept and stored in the settings together with the month.
+They are restored at the next start, unless the preset month is a different one. Changing the month or the `Arbeitsordner`
+drops them and looks up the reports again. A stored report that does not exist anymore is looked up as well.
 
 The settings are stored in `lola-sumup/settings.toml` within the configuration directory of the user:
 `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS.
