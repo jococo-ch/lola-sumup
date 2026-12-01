@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use chrono::{Days, Duration, NaiveDate, NaiveTime};
 use polars::df;
 use polars::frame::DataFrame;
@@ -1504,3 +1506,21 @@ pub fn raw_transaction_report(rows: &[(&str, &str, &str, Option<&str>, f64)]) ->
     .expect("valid raw transaction report")
 }
 //endregion
+
+const SALES_CSV: &str = "Datum,Typ,Transaktionsnummer,Zahlungsmethode,Menge,Beschreibung,Kategorie,Artikelnummer,Währung,Preis vor Rabatt,Rabatt,Preis (brutto),Preis (netto),Steuer,Steuersatz,Konto,Refund Reason
+\"03.11.2026, 12:31\",Verkauf,T1,Bar,1,Kaffee,Heissgetränke,,CHF,3.50,0.00,3.50,3.50,0.00,,a@b.ch,
+\"03.11.2026, 14:30\",Verkauf,T2,Visa - Debitkarte,1,Kaffee,Heissgetränke,,CHF,4.00,0.00,4.00,4.00,0.00,,a@b.ch,
+\"03.11.2026, 14:40\",Verkauf,T4,Bar,1,Gratis,Heissgetränke,,CHF,0.00,0.00,0.00,0.00,0.00,,a@b.ch,
+";
+const TRX_CSV: &str = "Konto;Zeitstempel;Richtung;Referenz;Transaktionsart;Status;Kartensystem;Letzte 4 Ziffern der Karte;Kartentyp;Zahlungsmethode;Eingabemodus;Autorisierungscode;Beschreibung;Währung;Betrag;Gebührenbetrag;Auszahlungs-ID
+a@b.ch;2026-11-03 13:30:20;CREDIT;T2;Zahlung;Erfolgreich;VISA;1234;DEBIT;POS;CHIP;ABC123;1 x Kaffee;CHF;4.00;0.10;xxx
+";
+
+/// Writes a matching pair of `SumUp` reports into `dir`, returning the paths of sales and transaction report.
+pub fn write_sample_reports(dir: &Path) -> (PathBuf, PathBuf) {
+    let sales = dir.join("sales.csv");
+    let trx = dir.join("trx.csv");
+    std::fs::write(&sales, SALES_CSV).expect("should write the sales report");
+    std::fs::write(&trx, TRX_CSV).expect("should write the transaction report");
+    (sales, trx)
+}

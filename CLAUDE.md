@@ -2,7 +2,7 @@
 
 ## What This Project Is
 
-A Rust CLI used in the monthly closing of the Quartiertreffpunkt LoLa in Basel.
+A Rust CLI with an optional window, used in the monthly closing of the Quartiertreffpunkt LoLa in Basel.
 It turns the monthly SumUp CSV reports into LoLa-specific Excel files:
 
 - `lola-sumup prepare -s <sales.csv> -t <transactions.csv> <yyyymm>` writes
@@ -10,7 +10,8 @@ It turns the monthly SumUp CSV reports into LoLa-specific Excel files:
   `Purpose` and `Comment` pre-filled by heuristics. Users edit these by hand.
 - `lola-sumup export <intermediate.xlsx>` validates the (redacted) file and
   writes the `accounting`, `banana`, `belegskontrolle`, `mittagstisch` and
-  `details` exports, each with an extra `transactions` sheet.
+  `details` exports, each with an extra `transaktionen` sheet.
+- `lola-sumup` without arguments opens a window offering both steps.
 
 The former `close` subcommand lives in the sibling repository `../lola`.
 
@@ -44,6 +45,12 @@ README and code must always describe the same program.
 | `src/export/export_details.rs` | Per-day aggregation every other export derives from |
 | `src/export/export_*.rs` | One module per export |
 | `src/export/posting.rs` | Account pairs for the postings |
+| `src/gui.rs` | The egui window: form, file dialogs, opening files, log |
+| `src/gui/model.rs` | State of the form, validation and background jobs, without any window |
+| `src/gui/inputs.rs` | Finds the newest reports of a month in the working directory |
+| `src/gui/month.rs` | Listing and labelling the months offered by the month picker |
+| `src/gui/settings.rs` | Remembers the working directory and the selected and exported reports and the window size (`settings.toml`) |
+| `src/gui/window.rs` | The size of the window, detecting when resizing is done |
 | `src/report_log.rs` | German console messages |
 | `src/test_fixtures.rs`, `src/test_utils.rs` | rstest fixtures, `assert_dataframe`; test-only |
 | `samples/` | Small sample inputs |

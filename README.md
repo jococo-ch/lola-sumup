@@ -9,7 +9,7 @@ CLI to evaluate the monthly SumUp CSV extracts and extract LoLa specific reports
 
 The cli application `lola-sumup` is used in the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
 
-It involves two subcommands used in the preparation of the monthly closing process: `prepare` and `export`.
+It involves two steps, available as subcommands and through a window, used in the preparation of the monthly closing process: `prepare` and `export`.
 
 The `prepare` subcommand parses two SumUp extracts with monthly data and creates an intermediate file,
 an Excel file combining data from both reports, enriched with three columns `Topic`, `Owner`, and `Purpose`.
@@ -17,13 +17,13 @@ The user may redact the content of those three columns, as the simple heuristics
 out of the box.
 
 The (potentially redacted) intermediate file is consumed by the second `export` step.
-It generates four different exports from it, dedicated to different purposes in the context of LoLa's
+It generates five different exports from it, dedicated to different purposes in the context of LoLa's
 monthly closing process.
 
 Note: The program also included a third subcommand `close`. It was moved to a dedicated repository though:
 https://github.com/jococo-ch/lola.git
 
-## Versions - mostly related to changes in the sumup epxorts
+## Versions - mostly related to changes in the sumup exports
 
 In some months, the format of the sumup sales reports has changed.
 lola-sumup has been adapted in a non-backwards-compatible way.
@@ -41,12 +41,14 @@ lola-sumup has been adapted in a non-backwards-compatible way.
 
 ## CLI
 
-The `lola-sumup` command has two subcommands:
+Without any arguments, `lola-sumup` opens [a window](#the-window) offering both steps. Use `lola-sumup --help` to show the help.
+
+For use on the command line, it has two subcommands:
 
 ```
 A cli program to create LoLa specific exports from monthly SumUp reports
 
-Usage: lola-sumup <COMMAND>
+Usage: lola-sumup [COMMAND]
 
 Commands:
   prepare  Prepares an enriched intermediate file from the original `SumUp` sales report CSV and transaction report CSV
@@ -56,6 +58,8 @@ Commands:
 Options:
   -h, --help     Print help
   -V, --version  Print version
+
+Without a command, a window is opened to run both steps.
 ```
 
 ### The prepare step
@@ -94,7 +98,7 @@ where `202604` is the processed month with the timestamp indicating when the pro
 
 The last four columns of the file are pre-filled using sensible heuristics.
 The derived values may or may not be correct though and can be redacted.
-If modified, ensure certain constraints are met, otherwise further processing will fail during the export step.
+If modified, ensure certain constraints are met, otherwise the export step fails (see [Constraints for manual redactions](#constraints-for-manual-redactions)).
 
 The four columns that may be modified are:
 
@@ -141,7 +145,7 @@ If you do so, ensure some fields are filled correctly, and some fields are left 
 
 For all items (existing SumUp transactions and artificially added transactions), it must be true that:
 
-- `Topic` and `Purpose` contain valid values
+- `Payment Method`, `Topic` and `Purpose` contain valid values
 - `Owner` contains either valid values or is empty
 - for `Topic` `MiTi`: `Owner` must be either `MiTi` or `LoLa`
 - for `Topic` `Culture`: `Owner` must be either `LoLa` or `PaidOut`
@@ -172,8 +176,54 @@ It produces five exports in Excel format (with month and execution timestamp in 
 - `mittagstisch_202604_20260503142503.xlsx`
 - `details_202604_20260503142503.xlsx`
 
-Each of the exports contains a main worksheet with the export and in addition a second sheet "transactions"
+Each of the exports contains a main worksheet with the export and in addition a second sheet "transaktionen"
 listing the underlying transactions from the intermediate file.
+
+### The window
+
+`lola-sumup` without arguments opens a window (in German) offering both steps. It runs on Linux and macOS.
+
+- `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
+- `1. Vorbereiten`: The prepare step. The month is preset to the previous month. The months from January 2023 up to the current one can be selected. Both reports are preset from the `Arbeitsordner`, see below.
+- `2. Exportieren`: The export step. The intermediate file is preset once it has been created, or from the `Arbeitsordner`, see below. The month is derived from its file name.
+- `Öffnen`: Opens the intermediate file or a report with the default program of the operating system. Only available if the file exists.
+
+Messages, warnings and errors are shown in the lower part of the window. Closing the window while a step is running
+lets that step complete first.
+
+Both reports and the intermediate file are looked up when the window starts and whenever the month or the `Arbeitsordner` changes. Subdirectories are not searched.
+Of the files covering days of the selected month only, the most recently modified one is taken, whatever follows the part shown here
+(upper and lower case do not matter). If there is none, the field is left empty.
+
+- Sales report: `Verkaufsbericht-2026-11-01_2026-11-30*.csv`
+- Transaction report: `20261101-20261130-*transactions-report*.csv`
+- Intermediate file: `intermediate_202611*.xlsx` (upper and lower case matter)
+
+Once a report has been selected or typed in, both reports are kept and stored in the settings together with the month.
+They are restored at the next start, unless the preset month is a different one. Changing the month or the `Arbeitsordner`
+drops them and looks up the reports again. A stored report that does not exist anymore is looked up as well.
+
+The reports written by the last export are stored in the settings together with the month and offered again at the next start,
+as far as they still exist and unless the preset month is a different one. Starting another export or changing the month
+or the `Arbeitsordner` drops them. A report without any rows is not written.
+
+If no export of the month is stored, the reports of the newest one in the `Arbeitsordner` are offered. The exports are told apart by the
+timestamp in the file names (`<report>_202611_20261201_215628.xlsx`), so reports of different exports are never mixed.
+
+If the intermediate file belongs to another month than the one selected, the window points it out, and exporting warns about it.
+The export uses the month of the intermediate file.
+
+Exporting warns if the intermediate file seems to be open in LibreOffice or Excel, as changes not saved are missing in the export.
+The warning is based on their lock files, which may be left over after a crash.
+
+On macOS, the intermediate file should not be edited in Numbers: it does not save xlsx files directly, but needs an export as Excel file.
+
+The size of the window is stored in the settings whenever it has been resized, unless it is maximized or in full screen mode.
+
+The settings are stored in `lola-sumup/settings.toml` within the configuration directory of the user:
+`$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS.
+
+On Linux, the file dialogs need an XDG desktop portal or `zenity`. Without either, the paths can be typed in.
 
 ## Description of the exports
 
@@ -263,7 +313,7 @@ The columns of the resulting accounting.xlsx file are defined as follows:
 - `10920/10910`: Tips LoLa paid via Card [`Tips_Card` - `MiTi_Tips_Card`]
 - `68450/10920`: Commission for Café, Vermietung, summer party, Deposit, Rental, Cultural Payments, i.e. w/o Mittagstisch [`Commission LoLa`]
 - `59991/20051`: LoLa sponsored reductions (`Sponsored Reductions`)
-- `59991/20120`: LoLa sponsored meals for stagaire (`Total Praktikum`)
+- `59991/20120`: LoLa sponsored meals for stagiaire (`Total Praktikum`)
 - `20051/10930`: Amount LoLa owes to Mittagstisch (`Debt to MiTi`)
 - `20051/30500`: Income LoLa from MiTi selling LoLa [`Gross MiTi (LoLa)` - `Contribution MiTi` = `Income LoLa MiTi`]
 - `10930/10100`: Payment to Mittagstisch (`Debt to MiTi` or `20051/10930`) - posting date according to the actual payment
@@ -390,9 +440,9 @@ The columns of the resulting details export file are defined as follows:
   - `MealCount_Regular`: Number of regular meals per day
   - `MealCount_Reduced`: Number of meals with reductions sponsored by LoLa per day
   - `MealCount_Children`: Number of children meals per day
-  - `MealCount_Praktikum`: Number of meals for stagaire sponsored by LoLa per day
-- Sponsored meal reduction for Stagaire
-  - `Total Praktikum`: Total for stagaire meals sponsored by LoLa per day
+  - `MealCount_Praktikum`: Number of meals for stagiaire sponsored by LoLa per day
+- Sponsored meal reduction for Stagiaire
+  - `Total Praktikum`: Total for stagiaire meals sponsored by LoLa per day
 
 ## Development
 

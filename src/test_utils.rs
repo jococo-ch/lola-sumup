@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use polars::frame::DataFrame;
 
@@ -24,6 +25,13 @@ pub fn assert_dataframe(actual: &DataFrame, expected: &DataFrame) {
 pub struct TempDir(pub PathBuf);
 
 impl TempDir {
+    /// A directory not shared with any other test, not even with another case of the same one.
+    pub fn unique(name: &str) -> Self {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        Self::new(&format!("{name}_{n}"))
+    }
+
     pub fn new(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("lola-sumup-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("should create the temporary directory");
