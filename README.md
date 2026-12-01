@@ -132,7 +132,7 @@ If you do so, ensure some fields are filled correctly, and some fields are left 
 - `Price (Net)`: Copy of the previous value in `Price (Gross)`
 - `Commission`: 0 (it's a cash payment)
 - `Topic`: See list of Topics above
-- `Owner`: Blank if Topic is not `MiTi`. `MiTi` or `LoLa` if topic is `MiTi`
+- `Owner`: `MiTi` or `LoLa` if the topic is `MiTi`, `LoLa` or `PaidOut` if the topic is `Culture`. Blank for all other topics
 - `Purpose`: Likely `Consumption` unless it's a tip
 - `Comment`: Provide some reference for later audit as to why the transaction is artificially created (e.g. reference to email)
 
@@ -143,7 +143,8 @@ For all items (existing SumUp transactions and artificially added transactions),
 - `Topic` and `Purpose` contain valid values
 - `Owner` contains either valid values or is empty
 - for `Topic` `MiTi`: `Owner` must be either `MiTi` or `LoLa`
-- for `Topic` other than `MiTi`: `Owner` must be blank
+- for `Topic` `Culture`: `Owner` must be either `LoLa` or `PaidOut`
+- for any other `Topic`: `Owner` must be blank
 
 ### The export step
 
