@@ -33,18 +33,36 @@ const EXCEL_EPOCH_OFFSET: i32 = 25569;
 const MS_PER_DAY: f64 = 86_400_000_000_000f64;
 
 /// Reads the intermediate files and exports all configured reports.
-pub fn export(input_path: &Path, month: &str, ts: &str) -> Result<(), Box<dyn Error>> {
+/// Where the reports are written to, and what their file names are made of.
+struct Output<'a> {
+    dir: &'a Path,
+    month: &'a str,
+    ts: &'a str,
+}
+
+pub fn export(
+    input_path: &Path,
+    output_dir: &Path,
+    month: &str,
+    ts: &str,
+    log: &mut dyn FnMut(String),
+) -> Result<(), Box<dyn Error>> {
     let raw_df = read_intermediate_from_excel(input_path, month)?;
 
-    warn_on_zero_value_trx(&raw_df)?;
+    warn_on_zero_value_trx(&raw_df, log)?;
 
+    let output = Output {
+        dir: output_dir,
+        month,
+        ts,
+    };
     let (df_det, df_acc, df_banana, raw_df_corr) = crunch_data(&raw_df.clone(), month)?;
 
-    export_details(month, ts, &df_det, &raw_df_corr)?;
-    export_mittagstisch(month, ts, &df_det, &raw_df_corr)?;
-    export_accounting(month, ts, &df_acc, &raw_df_corr)?;
-    export_reconciliation(month, ts, &df_det, &raw_df_corr)?;
-    export_banana(month, ts, &df_banana, &raw_df_corr)
+    export_details(&output, log, &df_det, &raw_df_corr)?;
+    export_mittagstisch(&output, log, &df_det, &raw_df_corr)?;
+    export_accounting(&output, log, &df_acc, &raw_df_corr)?;
+    export_reconciliation(&output, log, &df_det, &raw_df_corr)?;
+    export_banana(&output, log, &df_banana, &raw_df_corr)
 }
 
 #[allow(clippy::too_many_lines)]
@@ -169,7 +187,9 @@ fn read_intermediate_from_excel(
 fn read_columns_from_excel(input_path: &Path, month: &str) -> Result<Vec<Column>, Box<dyn Error>> {
     let mut workbook: Xlsx<_> = open_workbook(input_path)?;
     let range = workbook.worksheet_range(month)?;
-    let headers = range.headers().expect("No headers found in Sheet1");
+    let headers = range
+        .headers()
+        .ok_or_else(|| format!("Sheet '{month}' of the intermediate file is empty."))?;
     let rows: Vec<Vec<Data>> = range.rows().map(<[calamine::Data]>::to_vec).collect();
 
     let data_rows = &rows[1..];
@@ -240,18 +260,18 @@ fn validate(raw_df: &DataFrame) -> Result<(), Box<dyn Error>> {
 }
 
 fn export_details(
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
     df: &DataFrame,
     df_trx: &DataFrame,
 ) -> Result<(), Box<dyn Error>> {
-    write_to_file(df, df_trx, "details", month, ts)?;
+    write_to_file(df, df_trx, "details", output, log)?;
     Ok(())
 }
 
 fn export_mittagstisch(
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
     df_det: &DataFrame,
     df_trx: &DataFrame,
 ) -> Result<(), Box<dyn Error>> {
@@ -261,28 +281,28 @@ fn export_mittagstisch(
         .lazy()
         .filter(col("Topic").eq(lit(Topic::MiTi.to_string())))
         .collect()?;
-    write_to_file(&df_miti, &df_miti_trx, "mittagstisch", month, ts)?;
+    write_to_file(&df_miti, &df_miti_trx, "mittagstisch", output, log)?;
     Ok(())
 }
 
 fn export_reconciliation(
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
     df_det: &DataFrame,
     df_trx: &DataFrame,
 ) -> Result<(), Box<dyn Error>> {
     let df_reconciliation = gather_df_reconciliation(df_det)?;
-    write_to_file(&df_reconciliation, df_trx, "belegskontrolle", month, ts)?;
+    write_to_file(&df_reconciliation, df_trx, "belegskontrolle", output, log)?;
     Ok(())
 }
 
 fn export_accounting(
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
     df_acc: &DataFrame,
     df_trx: &DataFrame,
 ) -> Result<(), Box<dyn Error>> {
-    write_to_file(df_acc, df_trx, "accounting", month, ts)
+    write_to_file(df_acc, df_trx, "accounting", output, log)
 }
 
 /// filters out the summary records for accounts that need individual trx
@@ -328,12 +348,12 @@ fn filter_and_enrich_banana(
 }
 
 fn export_banana(
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
     df_banana: &DataFrame,
     df_trx: &DataFrame,
 ) -> Result<(), Box<dyn Error>> {
-    write_to_file(df_banana, df_trx, "banana", month, ts)
+    write_to_file(df_banana, df_trx, "banana", output, log)
 }
 
 /// Constructs a path for an XLSX file from `prefix`, `month` and `ts` (timestamp).
@@ -366,8 +386,8 @@ fn write_to_file(
     main_df: &DataFrame,
     trx_df: &DataFrame,
     prefix: &str,
-    month: &str,
-    ts: &str,
+    output: &Output,
+    log: &mut dyn FnMut(String),
 ) -> Result<(), Box<dyn Error>> {
     // work around https://github.com/jmcnamara/polars_excel_writer/issues/26
     let mut trx_df = trx_df.clone();
@@ -378,11 +398,13 @@ fn write_to_file(
         ("transaktionen", trx_df.height()),
     ];
     if let Some(empty_sheet) = first_empty_sheet(&sheets) {
-        println!("{}", skipped_message(prefix, empty_sheet));
+        log(skipped_message(prefix, empty_sheet));
         return Ok(());
     }
 
-    let path = &path_with_prefix(prefix, month, ts);
+    let path = &output
+        .dir
+        .join(path_with_prefix(prefix, output.month, output.ts));
     let mut excel_writer = PolarsExcelWriter::new();
 
     excel_writer.set_autofit(true);
@@ -403,7 +425,7 @@ fn write_to_file(
 
     workbook.save(path)?;
 
-    println!("{}", exported_message(prefix, path, &sheets));
+    log(exported_message(prefix, path, &sheets));
     Ok(())
 }
 
@@ -420,7 +442,9 @@ pub fn get_last_of_month_nd(month: &str) -> Result<NaiveDate, Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{configure_the_environment, test_utils::assert_dataframe};
+    use crate::configure_the_environment;
+    use crate::prepare::prepare;
+    use crate::test_utils::{TempDir, assert_dataframe};
     use pretty_assertions::assert_ne;
     use rstest::rstest;
 
@@ -505,5 +529,124 @@ mod tests {
         let out = filter_and_enrich_banana(&df_banana_summary, &df_banana_details)
             .expect("Unable to get filtered and enriched df");
         assert_dataframe(&out, &banana_df_ext_06);
+    }
+
+    const SALES_CSV: &str = "Datum,Typ,Transaktionsnummer,Zahlungsmethode,Menge,Beschreibung,Kategorie,Artikelnummer,Währung,Preis vor Rabatt,Rabatt,Preis (brutto),Preis (netto),Steuer,Steuersatz,Konto,Refund Reason
+\"03.11.2026, 12:31\",Verkauf,T1,Bar,1,Kaffee,Heissgetränke,,CHF,3.50,0.00,3.50,3.50,0.00,,a@b.ch,
+\"03.11.2026, 14:30\",Verkauf,T2,Visa - Debitkarte,1,Kaffee,Heissgetränke,,CHF,4.00,0.00,4.00,4.00,0.00,,a@b.ch,
+\"03.11.2026, 14:40\",Verkauf,T4,Bar,1,Gratis,Heissgetränke,,CHF,0.00,0.00,0.00,0.00,0.00,,a@b.ch,
+";
+    const TRX_CSV: &str = "Konto;Zeitstempel;Richtung;Referenz;Transaktionsart;Status;Kartensystem;Letzte 4 Ziffern der Karte;Kartentyp;Zahlungsmethode;Eingabemodus;Autorisierungscode;Beschreibung;Währung;Betrag;Gebührenbetrag;Auszahlungs-ID
+a@b.ch;2026-11-03 13:30:20;CREDIT;T2;Zahlung;Erfolgreich;VISA;1234;DEBIT;POS;CHIP;ABC123;1 x Kaffee;CHF;4.00;0.10;xxx
+";
+
+    fn prepare_intermediate(dir: &Path) -> PathBuf {
+        let sales = dir.join("sales.csv");
+        let trx = dir.join("trx.csv");
+        std::fs::write(&sales, SALES_CSV).expect("should write the sales report");
+        std::fs::write(&trx, TRX_CSV).expect("should write the transaction report");
+        let path = dir.join("intermediate_202611_ts.xlsx");
+        prepare(&sales, &trx, &path, "202611", &mut |_| ()).expect("should prepare");
+        path
+    }
+
+    #[test]
+    fn export_writes_all_reports_into_the_output_dir() {
+        let dir = TempDir::new("export_dir");
+        let input = prepare_intermediate(&dir.0);
+        let out = dir.0.join("out");
+        std::fs::create_dir_all(&out).expect("should create the output directory");
+
+        export(&input, &out, "202611", "export_dir_test", &mut |_| ()).expect("should export");
+
+        let mut files: Vec<String> = std::fs::read_dir(&out)
+            .expect("should list the output directory")
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                "accounting_202611_export_dir_test.xlsx",
+                "banana_202611_export_dir_test.xlsx",
+                "belegskontrolle_202611_export_dir_test.xlsx",
+                "details_202611_export_dir_test.xlsx",
+                "mittagstisch_202611_export_dir_test.xlsx",
+            ]
+        );
+    }
+
+    #[test]
+    fn prepare_and_export_report_warnings_and_results_through_the_log() {
+        let dir = TempDir::new("log");
+        let sales = dir.0.join("sales.csv");
+        let trx = dir.0.join("trx.csv");
+        std::fs::write(&sales, SALES_CSV).expect("should write the sales report");
+        std::fs::write(&trx, TRX_CSV).expect("should write the transaction report");
+        let path = dir.0.join("intermediate_202611_ts.xlsx");
+
+        let mut prepared = Vec::new();
+        prepare(&sales, &trx, &path, "202611", &mut |m| prepared.push(m)).expect("should prepare");
+        let mut exported = Vec::new();
+        export(&path, &dir.0, "202611", "ts", &mut |m| exported.push(m)).expect("should export");
+
+        let contains = |log: &[String], text: &str| log.iter().any(|m| m.contains(text));
+        assert!(
+            contains(&prepared, "net price missing or 0.0"),
+            "warning of prepare"
+        );
+        assert!(
+            contains(&prepared, "Zwischendatei nach "),
+            "result of prepare"
+        );
+        assert!(
+            contains(&exported, "net price missing or 0.0"),
+            "warning of export"
+        );
+        for report in [
+            "details",
+            "mittagstisch",
+            "accounting",
+            "belegskontrolle",
+            "banana",
+        ] {
+            assert!(
+                contains(&exported, &format!("Bericht «{report}»")),
+                "result of {report}"
+            );
+        }
+    }
+
+    #[test]
+    fn export_fails_without_panic_on_an_empty_sheet() {
+        let dir = TempDir::new("empty_sheet");
+        let path = dir.0.join("intermediate_202611_ts.xlsx");
+        let mut workbook = Workbook::new();
+        workbook
+            .add_worksheet()
+            .set_name("202611")
+            .expect("valid sheet name");
+        workbook.save(&path).expect("should save");
+
+        let result = std::panic::catch_unwind(|| {
+            export(&path, &dir.0, "202611", "ts", &mut |_| ()).map_err(|e| e.to_string())
+        })
+        .unwrap_or_else(|_| Err("panicked".to_string()));
+
+        assert_eq!(
+            result,
+            Err("Sheet '202611' of the intermediate file is empty.".to_string())
+        );
+    }
+
+    #[test]
+    fn gather_df_banana_fails_without_panic_on_an_invalid_month() {
+        let result =
+            std::panic::catch_unwind(|| gather_df_banana(&DataFrame::empty(), "2026xx").is_err());
+        assert_eq!(
+            result.ok(),
+            Some(true),
+            "should return an error instead of panicking"
+        );
     }
 }

@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use polars::frame::DataFrame;
 
 /// Asserts two dataframes by first checking the shape, then by comparing row by row
@@ -16,4 +18,21 @@ pub fn assert_dataframe(actual: &DataFrame, expected: &DataFrame) {
         );
     }
     assert!(actual.equals_missing(expected));
+}
+
+/// A temporary directory that is removed when it goes out of scope.
+pub struct TempDir(pub PathBuf);
+
+impl TempDir {
+    pub fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("lola-sumup-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("should create the temporary directory");
+        Self(dir)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }

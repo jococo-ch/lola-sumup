@@ -42,11 +42,19 @@ enum Commands {
         /// the transaction-report to process
         #[arg(short, long)]
         transaction_report: PathBuf,
+
+        /// the directory to write to, defaults to the current directory
+        #[arg(short, long)]
+        output_dir: Option<PathBuf>,
     },
     /// Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files.
     Export {
         /// the intermediate file to process
         intermediate_file: PathBuf,
+
+        /// the directory to write to, defaults to the current directory
+        #[arg(short, long)]
+        output_dir: Option<PathBuf>,
     },
 }
 
@@ -59,16 +67,30 @@ fn main() -> Result<(), Box<dyn Error>> {
             month,
             sales_report,
             transaction_report,
+            output_dir,
         } => prepare(
             sales_report,
             transaction_report,
-            &intermediate_file(month, ts),
+            &output_dir
+                .clone()
+                .unwrap_or_default()
+                .join(intermediate_file(month, ts)),
             month,
+            &mut |message| println!("{message}"),
         ),
-        Commands::Export { intermediate_file } => {
+        Commands::Export {
+            intermediate_file,
+            output_dir,
+        } => {
             let file_name = intermediate_file.as_os_str().to_str();
             let month = derive_month_from_intermediate(file_name)?;
-            export(intermediate_file, &month, ts)
+            export(
+                intermediate_file,
+                &output_dir.clone().unwrap_or_default(),
+                &month,
+                ts,
+                &mut |message| println!("{message}"),
+            )
         }
     }
 }
@@ -156,7 +178,12 @@ fn derive_month_from(file: Option<&str>, prefix: &str, extension: &str) -> Resul
         {
             let start_index = underscore_index + 1;
             let end_index = start_index + 5;
-            Ok(filename[start_index..=end_index].into())
+            filename
+                .get(start_index..=end_index)
+                .map(Into::into)
+                .ok_or_else(|| {
+                    format!("Filename must contain the month (yyyymm) after '{static_part}'.")
+                })
         } else {
             Err(format!("Filename must have extension .{extension}.").to_string())
         }
@@ -213,6 +240,10 @@ mod tests {
     #[case(
         Some("/some/directory/abc_202312.xlsx"),
         "Filename 'abc_202312.xlsx' should have at least 24 characters (intermediate_yyyymm.xlsx), but has only 15."
+    )]
+    #[case(
+        Some("intermediate_20230ä.xlsx"),
+        "Filename must contain the month (yyyymm) after 'intermediate_'."
     )]
     #[case(None, "Unable to derive filename for intermediate file.")]
     #[case(

@@ -22,8 +22,11 @@ pub fn prepare(
     transaction_report: &Path,
     output_path: &Path,
     month: &str,
+    log: &mut dyn FnMut(String),
 ) -> Result<(), Box<dyn Error>> {
-    let df = process_input(sales_report, transaction_report)?.sort(
+    let df = process_input(sales_report, transaction_report)?;
+    warn_on_zero_value_trx(&df, log)?;
+    let df = df.sort(
         ["Date", "Time", "Transaction ID", "Description"],
         SortMultipleOptions::new()
             .with_multithreaded(false)
@@ -31,7 +34,7 @@ pub fn prepare(
     )?;
     let sheets = [(month, df.height())];
     if let Some(empty_sheet) = first_empty_sheet(&sheets) {
-        println!("{}", intermediate_skipped_message(empty_sheet));
+        log(intermediate_skipped_message(empty_sheet));
         return Ok(());
     }
 
@@ -44,7 +47,7 @@ pub fn prepare(
     excel_writer.write_dataframe(&df)?;
     excel_writer.save(output_path)?;
 
-    println!("{}", intermediate_written_message(output_path, &sheets));
+    log(intermediate_written_message(output_path, &sheets));
     Ok(())
 }
 
@@ -192,6 +195,26 @@ impl Debug for MissingTrxViolationError {
 
 impl Error for MissingTrxViolationError {}
 
+struct RefundViolationError(DataFrame);
+
+impl Display for RefundViolationError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Refund not fully compensating the sales transactions! If this is due to partial refund, clear the sales transactions file manually.\n{}",
+            self.0
+        )
+    }
+}
+
+impl Debug for RefundViolationError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self}")
+    }
+}
+
+impl Error for RefundViolationError {}
+
 /// Abort if valid transactions are found in transaction report but not in sales report - or vice versa
 fn fail_on_missing_trx(txr_df: &DataFrame, sr_df: &DataFrame) -> Result<(), Box<dyn Error>> {
     let valid_stati = vec!["Erfolgreich", "Geplant"];
@@ -297,10 +320,7 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
         .collect()?;
 
     if violations.shape().0 > 0 {
-        println!("{violations}");
-        return Err(Box::from(
-            "Refund not fully compensating the sales transactions! If this is due to partial refund, clear the sales transactions file manually.".to_string(),
-        ));
+        return Err(Box::from(RefundViolationError(violations)));
     }
     let refunded_ids = sr_df
         .clone()
@@ -574,7 +594,6 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
             lit(NULL).alias("Comment"),
         ])
         .collect()?;
-    warn_on_zero_value_trx(&df)?;
     Ok(df)
 }
 
@@ -714,8 +733,11 @@ fn infer_purpose() -> Expr {
         .otherwise(lit(Purpose::Consumption.to_string()))
 }
 
-// Outputs logs to console if one or more transactions with a net price 0.0 are found
-pub fn warn_on_zero_value_trx(df: &DataFrame) -> Result<(), Box<dyn Error>> {
+/// Logs a warning if one or more transactions with a net price 0.0 are found
+pub fn warn_on_zero_value_trx(
+    df: &DataFrame,
+    log: &mut dyn FnMut(String),
+) -> Result<(), Box<dyn Error>> {
     let violating = df
         .clone()
         .lazy()
@@ -732,9 +754,9 @@ pub fn warn_on_zero_value_trx(df: &DataFrame) -> Result<(), Box<dyn Error>> {
         )
         .collect()?;
     if violating.shape().0 > 0 {
-        println!("Records found in intermediate document with net price missing or 0.0:");
-        println!("{violating:?}");
-        println!("Please verify is this is correct and adjust if necessary.");
+        log(format!(
+            "Records found in intermediate document with net price missing or 0.0:\n{violating:?}\nPlease verify is this is correct and adjust if necessary."
+        ));
     }
     Ok(())
 }
@@ -909,10 +931,12 @@ mod tests {
         sales_report_df_10: DataFrame,
         transaction_report_df_10: DataFrame,
     ) {
-        let out = combine_input_dfs(&sales_report_df_10, &transaction_report_df_10);
+        let message = combine_input_dfs(&sales_report_df_10, &transaction_report_df_10)
+            .map_or_else(|e| format!("{e:?}"), |_| String::new());
         assert!(
-            out.is_err(),
-            "combining input_dfs with refunds that don't net to 0 should fail"
+            message.contains("Refund not fully compensating")
+                && message.contains("\n│ Transaktionsnummer"),
+            "combining input_dfs with refunds that don't net to 0 should fail with the details, but was: {message}"
         );
     }
 
