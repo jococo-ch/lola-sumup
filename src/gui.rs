@@ -32,6 +32,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     .map_err(|e| format!("Das Fenster konnte nicht geöffnet werden: {e}").into())
 }
 
+const SELECT_BUTTON: egui::Vec2 = egui::vec2(96.0, 20.0);
+
 struct App {
     model: Model,
     dialog: Option<(Field, Receiver<Option<PathBuf>>)>,
@@ -133,13 +135,13 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Field> {
         });
         path_row(ui, model, Field::SalesReport, &mut requested);
         path_row(ui, model, Field::TransactionReport, &mut requested);
-        if ui.button("Zwischendatei erstellen").clicked() {
+        if action_button(ui, "Zwischendatei erstellen").clicked() {
             command = Some(Command::Prepare);
         }
         ui.separator();
         ui.heading("2. Exportieren");
         path_row(ui, model, Field::Intermediate, &mut requested);
-        if ui.button("Berichte exportieren").clicked() {
+        if action_button(ui, "Berichte exportieren").clicked() {
             command = Some(Command::Export);
         }
     });
@@ -171,6 +173,13 @@ fn row_label(ui: &mut egui::Ui, text: &str) -> egui::Response {
     .inner
 }
 
+fn action_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let size = egui::vec2(ui.available_width(), SELECT_BUTTON.y);
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, layout, |ui| ui.button(text))
+        .inner
+}
+
 fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut Option<Field>) {
     let name = label_of(field);
     let is_report = matches!(field, Field::SalesReport | Field::TransactionReport);
@@ -181,11 +190,11 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
     };
     ui.horizontal(|ui| {
         let label = row_label(ui, name);
-        let width = (ui.available_width() - 110.0).max(100.0);
-        let text = egui::TextEdit::singleline(model.path_mut(field))
-            .hint_text(hint)
-            .desired_width(width);
-        let edit = ui.add(text).labelled_by(label.id);
+        let width = ui.available_width() - SELECT_BUTTON.x - ui.spacing().item_spacing.x;
+        let text = egui::TextEdit::singleline(model.path_mut(field)).hint_text(hint);
+        let edit = ui
+            .add_sized([width.max(100.0), SELECT_BUTTON.y], text)
+            .labelled_by(label.id);
         if edit.lost_focus() {
             match field {
                 Field::WorkDir => model.work_dir_edited(),
@@ -193,7 +202,7 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
                 Field::Intermediate => {}
             }
         }
-        let button = ui.button("Auswählen…");
+        let button = ui.add_sized(SELECT_BUTTON, egui::Button::new("Auswählen…"));
         button.widget_info(|| {
             egui::WidgetInfo::labeled(
                 egui::Role::Button,
@@ -397,6 +406,30 @@ mod tests {
         assert_eq!(
             saved.and_then(|s| s.sales_report),
             Some(sales.display().to_string())
+        );
+    }
+
+    #[rstest]
+    #[case(560.0)]
+    #[case(820.0)]
+    fn all_buttons_are_aligned_to_the_right(#[case] width: f32) {
+        let mut harness = harness(Model::default());
+        harness.set_size(egui::vec2(width, 640.0));
+        harness.run_steps(3);
+        let right_edges = [
+            "Arbeitsordner auswählen",
+            "Verkaufsbericht auswählen",
+            "Transaktionsbericht auswählen",
+            "Zwischendatei erstellen",
+            "Zwischendatei auswählen",
+            "Berichte exportieren",
+        ]
+        .map(|label| harness.get_by_label(label).rect().right());
+        let margin = width - right_edges[0];
+        assert!((0.0..=10.0).contains(&margin), "margin: {margin}");
+        assert!(
+            right_edges.iter().all(|x| (x - right_edges[0]).abs() < 1.0),
+            "{right_edges:?}"
         );
     }
 }
