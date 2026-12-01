@@ -70,11 +70,10 @@ fn process_input(
     sales_report: &Path,
     transaction_report: &Path,
 ) -> Result<DataFrame, Box<dyn Error>> {
-    let parse_options = CsvParseOptions::default().with_separator(b',');
     let sr_df = CsvReadOptions::default()
         .with_has_header(true)
         .with_infer_schema_length(Some(1500))
-        .with_parse_options(parse_options.clone())
+        .with_parse_options(CsvParseOptions::default().with_separator(b','))
         .try_into_reader_with_file_path(Some(sales_report.into()))?
         .finish()?
         .lazy()
@@ -106,17 +105,33 @@ fn process_input(
             .alias("Preis (netto)"),
         )
         .collect()?;
-    let txr_df = CsvReadOptions::default()
+    let raw_txr_df = CsvReadOptions::default()
         .with_has_header(true)
         .with_infer_schema_length(Some(1500))
-        .with_parse_options(parse_options)
+        .with_parse_options(CsvParseOptions::default().with_separator(b','))
         .try_into_reader_with_file_path(Some(transaction_report.into()))?
-        .finish()?
-        .lazy()
-        .collect()?;
+        .finish()?;
+    let txr_df = normalize_transaction_report(&raw_txr_df)?;
 
     fail_on_missing_trx(&txr_df, &sr_df)?;
     combine_input_dfs(&sr_df, &txr_df)
+}
+
+/// Reduces the raw transaction report to the columns in use.
+fn normalize_transaction_report(raw_txr_df: &DataFrame) -> PolarsResult<DataFrame> {
+    raw_txr_df
+        .clone()
+        .lazy()
+        .select([
+            col("Zeitstempel"),
+            col("Transaktionscode").alias("Referenz"),
+            col("Transaktionsart"),
+            col("Status"),
+            col("Beschreibung"),
+            col("Betrag").cast(DataType::Float64),
+            col("Gebührenbetrag").cast(DataType::Float64),
+        ])
+        .collect()
 }
 
 enum MissingTrxViolationError {
@@ -160,9 +175,9 @@ fn fail_on_missing_trx(txr_df: &DataFrame, sr_df: &DataFrame) -> Result<(), Box<
                     lit(Series::from_iter(valid_stati.clone())).implode(false),
                     false,
                 )
-                .and(col("Transaktionscode").is_not_null()),
+                .and(col("Referenz").is_not_null()),
         )
-        .select([col("Transaktionscode")]);
+        .select([col("Referenz")]);
     let sr = sr_df
         .clone()
         .lazy()
@@ -176,7 +191,7 @@ fn fail_on_missing_trx(txr_df: &DataFrame, sr_df: &DataFrame) -> Result<(), Box<
         .clone()
         .join(
             sr.clone(),
-            [col("Transaktionscode")],
+            [col("Referenz")],
             [col("Transaktionsnummer")],
             JoinType::Anti.into(),
         )
@@ -190,7 +205,7 @@ fn fail_on_missing_trx(txr_df: &DataFrame, sr_df: &DataFrame) -> Result<(), Box<
             .join(
                 txr,
                 [col("Transaktionsnummer")],
-                [col("Transaktionscode")],
+                [col("Referenz")],
                 JoinType::Anti.into(),
             )
             .collect()?;
@@ -272,7 +287,7 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
     let clean_txr_df = txr_df
         .clone()
         .lazy()
-        .filter(col("Transaktionscode").is_in(lit(refunded_ids), true).not())
+        .filter(col("Referenz").is_in(lit(refunded_ids), true).not())
         .collect()?;
     let clean_sr_df = sr_df
         .clone()
@@ -348,29 +363,16 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
             len().alias("Anzahl_Zeilen"),
         ])
         .select([
-            col("Konto"),
             col("Date_trx").alias("Zeitstempel"),
-            col("Transaktionsnummer").alias("Transaktionscode"),
+            col("Transaktionsnummer").alias("Referenz"),
             lit("Zahlung").alias("Transaktionsart"),
             lit("Erfolgreich").alias("Status"),
-            lit("").alias("Referenz"),
-            lit("").alias("Kartensystem"),
-            lit(0_i64)
-                .cast(DataType::Int64)
-                .alias("Letzte 4 Ziffern der Karte"),
-            lit("").alias("Kartentyp"),
-            lit("CASH").alias("Zahlungsmethode"),
-            lit("N/A").alias("Eingabemodus"),
-            lit("").alias("Autorisierungscode"),
             when(col("Anzahl_Zeilen").eq(lit(1u32)))
                 .then(col("Beschreibung_orig"))
                 .otherwise(lit("aggregated"))
                 .alias("Beschreibung"),
             col("Total Netto").alias("Betrag"),
             lit(0.0).alias("Gebührenbetrag"),
-            col("Total Netto").alias("Auszahlungsbetrag"),
-            lit("").alias("Auszahlungsdatum"),
-            lit("").alias("Auszahlungs-ID"),
         ])
         .collect()?;
     let clean_enriched_txr_df = clean_txr_df.vstack(&cash_txr_df)?;
@@ -431,7 +433,7 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
                 .and(col("Status").eq(lit("Erfolgreich"))),
         )
         .select([
-            col("Transaktionscode"),
+            col("Referenz"),
             col("Betrag").alias("Commissioned Total"),
             col("Gebührenbetrag").alias("Commission"),
         ])
@@ -454,10 +456,7 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
             .to_time(time_format.clone())
             .alias("TimeTrx"),
         )
-        .select([
-            col("Transaktionscode").alias("Transaktionscode2"),
-            col("TimeTrx"),
-        ])
+        .select([col("Referenz").alias("Referenz2"), col("TimeTrx")])
         .collect()?;
     txr_timestamped_df.rechunk_mut();
 
@@ -498,13 +497,13 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
         .join(
             commission_df.lazy(),
             [col("Transaktionsnummer")],
-            [col("Transaktionscode")],
+            [col("Referenz")],
             JoinType::Left.into(),
         )
         .join(
             txr_timestamped_df.lazy(),
             [col("Transaktionsnummer")],
-            [col("Transaktionscode2")],
+            [col("Referenz2")],
             JoinType::Left.into(),
         )
         .join(

@@ -100,24 +100,13 @@ fn transaction_report_with_trx_id(
     let date = sample_date.format("%Y-%m-%d").to_string();
     let time = sample_time.format("%H:%M:%S").to_string();
     df!(
-        "Konto" => &["a@b.ch"],
         "Zeitstempel" => &[format!("{date} {time}")],
-        "Transaktionscode" => &[trx_id],
+        "Referenz" => &[trx_id],
         "Transaktionsart" => &["Zahlung"],
         "Status" => &["Erfolgreich"],
-        "Referenz" => &[""],
-        "Kartensystem" => &["MASTERCARD"],
-        "Letzte 4 Ziffern der Karte" => &[1234_i64],
-        "Kartentyp" => &["DEBIT"],
-        "Zahlungsmethode" => &["POS"],
-        "Eingabemodus" => &["CONTACTLESS"],
-        "Autorisierungscode" => &["IGT3LF"],
         "Beschreibung" => &[" foo "],
         "Betrag" => &[17.0],
         "Gebührenbetrag" => &[0.24],
-        "Auszahlungsbetrag" => &[16.76],
-        "Auszahlungsdatum" => &["2026-09-01"],
-        "Auszahlungs-ID" => &["xxx"],
     )
     .expect("valid dataframe transaction report data frame 02")
 }
@@ -836,24 +825,13 @@ pub fn transaction_report_df_07(sample_date: NaiveDate, sample_time: NaiveTime) 
     let date = sample_date.format("%Y-%m-%d").to_string();
     let time2 = sample_time.format("%H:%M:%S").to_string();
     df!(
-        "Konto" => &["a@b.ch"],
         "Zeitstempel" => &[format!("{date} {time2}")],
-        "Transaktionscode" => &["T2"],
+        "Referenz" => &["T2"],
         "Transaktionsart" => &["Zahlung"],
         "Status" => &["Erfolgreich"],
-        "Referenz" => &[""],
-        "Kartensystem" => &["MASTERCARD"],
-        "Letzte 4 Ziffern der Karte" => &[1234_i64],
-        "Kartentyp" => &["DEBIT"],
-        "Zahlungsmethode" => &["POS"],
-        "Eingabemodus" => &["CONTACTLESS"],
-        "Autorisierungscode" => &["IGT3LF"],
         "Beschreibung" => &["Kaffee"],
         "Betrag" => &[3.5],
         "Gebührenbetrag" => &[0.05],
-        "Auszahlungsbetrag" => &[3.5],
-        "Auszahlungsdatum" => &["2026-09-01"],
-        "Auszahlungs-ID" => &["xxx"],
     )
     .expect("valid dataframe transaction report data frame 07")
 }
@@ -1166,24 +1144,13 @@ pub fn transaction_report_df_09(
     let d3 = format!("{date} {time3}");
     let trx_id = "TAAAZFC7HSH";
     df!(
-        "Konto" => &["a@b.ch", "a@b.ch", "a@b.ch"],
         "Zeitstempel" => &[d2, d1, d3],
-        "Transaktionscode" => &[trx_id, trx_id, "TAAAZFCAHD7"],
+        "Referenz" => &[trx_id, trx_id, "TAAAZFCAHD7"],
         "Transaktionsart" => &["Rückerstattung", "Zahlung", "Zahlung"],
         "Status" => &[None, Some("Erfolgreich"), Some("Erfolgreich")],
-        "Referenz" => &["", "", ""],
-        "Kartensystem" => &["MASTERCARD", "MASTERCARD", "MASTERCARD"],
-        "Letzte 4 Ziffern der Karte" => &[123_i64, 1234_i64, 2345_i64],
-        "Kartentyp" => &["DEBIT", "DEBIT", "DEBIT"],
-        "Zahlungsmethode" => &["POS", "POS", "POS"],
-        "Eingabemodus" => &["CONTACTLESS", "CONTACTLESS", "CONTACTLESS"],
-        "Autorisierungscode" => &["IGT3LF", "IGT3LF", "IGT3LF"],
         "Beschreibung" => &[Some(""), Some("1 x Hauptgang Vegi, 2 x Vorspeise/Dessert"), Some("1 x Hauptgang Vegi")],
         "Betrag" => &[-19.0, 19.0, 11.0],
         "Gebührenbetrag" => &[Some(0.0), Some(0.0), Some(0.17)],
-        "Auszahlungsbetrag" => &[-19.0, 19.0, 10.83],
-        "Auszahlungsdatum" => &["2026-09-01", "2026-09-01", "2026-09-01"],
-        "Auszahlungs-ID" => &["xxx", "xxx", "xxx"],
     )
     .expect("valid dataframe transaction report data frame 09")
 }
@@ -1290,24 +1257,13 @@ pub fn transaction_report_df_11(
     let time = sample_time_plus_5.format("%H:%M:%S").to_string();
     let d3 = format!("{date} {time}");
     df!(
-        "Konto" => &["a@b.ch"],
         "Zeitstempel" => &[d3],
-        "Transaktionscode" => &["TAAAZFCAHD7"],
+        "Referenz" => &["TAAAZFCAHD7"],
         "Transaktionsart" => &["Zahlung"],
         "Status" => &[Some("Erfolgreich")],
-        "Referenz" => &[""],
-        "Kartensystem" => &["MASTERCARD"],
-        "Letzte 4 Ziffern der Karte" => &[2345_i64],
-        "Kartentyp" => &["DEBIT"],
-        "Zahlungsmethode" => &["POS"],
-        "Eingabemodus" => &["CONTACTLESS"],
-        "Autorisierungscode" => &["IGT3LF"],
         "Beschreibung" => &[Some("1 x Hauptgang Vegi")],
         "Betrag" => &[11.0],
         "Gebührenbetrag" => &[Some(0.17)],
-        "Auszahlungsbetrag" => &[10.83],
-        "Auszahlungsdatum" => &["2026-09-01"],
-        "Auszahlungs-ID" => &["xxx"],
     )
     .expect("valid dataframe transaction report data frame 11")
 }
@@ -1381,24 +1337,13 @@ pub fn sales_report_df_12(
 #[fixture]
 pub fn empty_transaction_report() -> DataFrame {
     let schema = Schema::from_iter([
-        Field::new("Konto".into(), DataType::String),
         Field::new("Zeitstempel".into(), DataType::String),
-        Field::new("Transaktionscode".into(), DataType::String),
+        Field::new("Referenz".into(), DataType::String),
         Field::new("Transaktionsart".into(), DataType::String),
         Field::new("Status".into(), DataType::String),
-        Field::new("Referenz".into(), DataType::String),
-        Field::new("Kartensystem".into(), DataType::String),
-        Field::new("Letzte 4 Ziffern der Karte".into(), DataType::Int64),
-        Field::new("Kartentyp".into(), DataType::String),
-        Field::new("Zahlungsmethode".into(), DataType::String),
-        Field::new("Eingabemodus".into(), DataType::String),
-        Field::new("Autorisierungscode".into(), DataType::String),
         Field::new("Beschreibung".into(), DataType::String),
         Field::new("Betrag".into(), DataType::Float64),
         Field::new("Gebührenbetrag".into(), DataType::Float64),
-        Field::new("Auszahlungsbetrag".into(), DataType::Float64),
-        Field::new("Auszahlungsdatum".into(), DataType::String),
-        Field::new("Auszahlungs-ID".into(), DataType::String),
     ]);
     DataFrame::empty_with_schema(&schema)
 }
