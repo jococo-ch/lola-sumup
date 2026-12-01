@@ -65,7 +65,7 @@ The `lola-sumup prepare` command works as follows:
 ```
 Prepares an enriched intermediate file from the original sumup sales report CSV and transaction report CSV
 
-Usage: lola-sumup prepare --sales-report <SALES_REPORT> --transaction-report <TRANSACTION_REPORT> <MONTH>
+Usage: lola-sumup prepare [OPTIONS] --sales-report <SALES_REPORT> --transaction-report <TRANSACTION_REPORT> <MONTH>
 
 Arguments:
   <MONTH>  the month for which transactions are to be processed (<yyyymm>, e.g. 202404)
@@ -73,6 +73,7 @@ Arguments:
 Options:
   -s, --sales-report <SALES_REPORT>              the sales-report to process
   -t, --transaction-report <TRANSACTION_REPORT>  the transaction-report to process
+  -o, --output-dir <OUTPUT_DIR>                  the directory to write to, defaults to the current directory
   -h, --help                                     Print help
   -V, --version                                  Print version
 ```
@@ -153,14 +154,15 @@ The `lola-sumup export` command:
 ```
 Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
 
-Usage: lola-sumup export <INTERMEDIATE_FILE>
+Usage: lola-sumup export [OPTIONS] <INTERMEDIATE_FILE>
 
 Arguments:
   <INTERMEDIATE_FILE>  the intermediate file to process
 
 Options:
-  -h, --help     Print help
-  -V, --version  Print version
+  -o, --output-dir <OUTPUT_DIR>  the directory to write to, defaults to the current directory
+  -h, --help                     Print help
+  -V, --version                  Print version
 ```
 
 It produces five exports in Excel format (with month and execution timestamp in the file name accordingly):
