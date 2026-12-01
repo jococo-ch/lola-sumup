@@ -181,7 +181,7 @@ listing the underlying transactions from the intermediate file.
 `lola-sumup gui` opens a window (in German) offering both steps. It runs on Linux and macOS.
 
 - `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
-- `1. Vorbereiten`: The prepare step. The month is preset to the previous month. Both reports are preset from the `Arbeitsordner`, see below.
+- `1. Vorbereiten`: The prepare step. The month is preset to the previous month. The months from January 2023 up to the current one can be selected. Both reports are preset from the `Arbeitsordner`, see below.
 - `2. Exportieren`: The export step. The intermediate file is preset once it has been created, or from the `Arbeitsordner`, see below. The month is derived from its file name.
 - `Öffnen`: Opens the intermediate file or a report with the default program of the operating system. Only available if the file exists.
 

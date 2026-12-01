@@ -9,6 +9,7 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
 use crate::gui::inputs::{newest_intermediate, newest_sales_report, newest_transaction_report};
+use crate::gui::month;
 use crate::gui::settings::{self, LastExport, Selection, Settings};
 use crate::gui::window::WindowSize;
 use crate::prepare::prepare;
@@ -110,6 +111,7 @@ pub struct Model {
     settings: Settings,
     applied_work_dir: String,
     applied_month: String,
+    latest_month: String,
     applied_reports: [String; 2],
     is_selected: bool,
     worker: Option<Worker>,
@@ -163,6 +165,7 @@ impl Job {
 impl Model {
     pub fn for_month(month: String) -> Self {
         Self {
+            latest_month: month::next(&month).unwrap_or_default(),
             applied_month: month.clone(),
             month,
             ..Self::default()
@@ -251,6 +254,16 @@ impl Model {
         if self.reports() != self.applied_reports {
             self.remember_selection();
         }
+    }
+
+    /// The current month at the time the window was started.
+    pub fn latest_month(&self) -> &str {
+        &self.latest_month
+    }
+
+    pub fn set_month(&mut self, month: String) {
+        self.month = month;
+        self.month_edited();
     }
 
     /// Takes over a valid month. A changed one drops the selected reports.

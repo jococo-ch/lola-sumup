@@ -13,6 +13,7 @@ use crate::ts_now;
 
 mod inputs;
 mod model;
+mod month;
 mod settings;
 mod window;
 
@@ -216,15 +217,7 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Request> {
         path_row(ui, model, Field::WorkDir, &mut requested);
         ui.separator();
         ui.heading("1. Vorbereiten");
-        ui.horizontal(|ui| {
-            let label = row_label(ui, "Monat (JJJJMM)");
-            let edit = ui
-                .add(egui::TextEdit::singleline(&mut model.month).desired_width(80.0))
-                .labelled_by(label.id);
-            if edit.changed() {
-                model.month_edited();
-            }
-        });
+        month_row(ui, model);
         path_row(ui, model, Field::SalesReport, &mut requested);
         path_row(ui, model, Field::TransactionReport, &mut requested);
         if action_button(ui, "Zwischendatei erstellen").clicked() {
@@ -266,6 +259,50 @@ fn row_label(ui: &mut egui::Ui, text: &str) -> egui::Response {
         ui.label(text)
     })
     .inner
+}
+
+/// Offers the supported months up to the current one.
+fn month_row(ui: &mut egui::Ui, model: &mut Model) {
+    let current = model.month.clone();
+    let mut selected = current.clone();
+    ui.horizontal(|ui| {
+        let label = row_label(ui, "Monat");
+        let earlier = month::previous(&current).filter(|m| m.as_str() >= month::EARLIEST);
+        arrow_button(ui, "‹", "Vorheriger Monat", earlier, &mut selected);
+        egui::ComboBox::from_id_salt("month")
+            .width(160.0)
+            .selected_text(month::label(&current))
+            .show_ui(ui, |ui| {
+                for month in month::months_until(model.latest_month()) {
+                    let label = month::label(&month);
+                    ui.selectable_value(&mut selected, month, label);
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        let later = month::next(&current).filter(|m| m.as_str() <= model.latest_month());
+        arrow_button(ui, "›", "Nächster Monat", later, &mut selected);
+    });
+    if selected != current {
+        model.set_month(selected);
+    }
+}
+
+fn arrow_button(
+    ui: &mut egui::Ui,
+    symbol: &str,
+    name: &str,
+    target: Option<String>,
+    selected: &mut String,
+) {
+    let enabled = ui.is_enabled() && target.is_some();
+    let button = ui.add_enabled(target.is_some(), egui::Button::new(symbol));
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
+    if button.on_hover_text(name).clicked()
+        && let Some(target) = target
+    {
+        *selected = target;
+    }
 }
 
 fn action_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
@@ -508,31 +545,16 @@ mod tests {
     }
 
     #[test]
-    fn typed_work_dir_and_month_fill_in_the_reports() {
+    fn a_typed_work_dir_fills_in_the_reports() {
         let dir = TempDir::unique("gui_typed");
         let report = dir.0.join("Verkaufsbericht-2026-11-01_2026-11-30.csv");
         std::fs::write(&report, "").expect("should write the report");
-        let mut harness = harness(Model::for_month("20261".into()));
-
+        let mut harness = harness(Model::for_month("202611".into()));
         type_into(&mut harness, "Arbeitsordner", &dir.0.display().to_string());
-        harness.key_press(egui::Key::Enter);
-        harness.run_steps(2);
         assert_eq!(harness.state().0.sales_report, "");
-
-        type_into(&mut harness, "Monat (JJJJMM)", "1");
-        assert_eq!(harness.state().0.month, "202611");
-        assert_eq!(harness.state().0.sales_report, report.display().to_string());
-
-        harness.state_mut().0.work_dir.clear();
-        harness.state_mut().0.sales_report.clear();
-        type_into(
-            &mut harness,
-            "Arbeitsordner",
-            &format!("{}/.", dir.0.display()),
-        );
         harness.key_press(egui::Key::Enter);
         harness.run_steps(2);
-        assert!(harness.state().0.sales_report.ends_with("2026-11-30.csv"));
+        assert_eq!(harness.state().0.sales_report, report.display().to_string());
     }
 
     #[test]
@@ -694,5 +716,81 @@ mod tests {
             .query_by_role_and_label(egui::accesskit::Role::TextInput, "Banana")
             .and_then(|node| node.accesskit_node().placeholder().map(ToString::to_string));
         assert_eq!(hint.as_deref(), Some("nicht erstellt (keine Zeilen)"));
+    }
+
+    fn month_model(dir: &TempDir) -> Model {
+        for month in ["2026-10-01_2026-10-31", "2026-11-01_2026-11-30"] {
+            let report = dir.0.join(format!("Verkaufsbericht-{month}.csv"));
+            std::fs::write(report, "").expect("should write the report");
+        }
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        model
+    }
+
+    fn month_and_report(harness: &Harness<'static, State>) -> (String, String) {
+        let model = &harness.state().0;
+        let report = Path::new(&model.sales_report).file_name();
+        (
+            model.month.clone(),
+            report.map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+        )
+    }
+
+    const OCTOBER: (&str, &str) = ("202610", "Verkaufsbericht-2026-10-01_2026-10-31.csv");
+    const NOVEMBER: (&str, &str) = ("202611", "Verkaufsbericht-2026-11-01_2026-11-30.csv");
+
+    #[rstest]
+    #[case(&["Vorheriger Monat"], OCTOBER)]
+    #[case(&["Vorheriger Monat", "Nächster Monat"], NOVEMBER)]
+    #[case(&["Nächster Monat"], ("202612", ""))]
+    fn the_arrows_change_the_month_and_its_paths(
+        #[case] clicks: &[&str],
+        #[case] expected: (&str, &str),
+    ) {
+        let dir = TempDir::unique("gui_month");
+        let mut harness = harness(month_model(&dir));
+        for label in clicks {
+            assert!(button_enabled(&harness, label).is_some(), "no {label}");
+            harness.get_by_label(label).click();
+            harness.run_steps(2);
+        }
+        let (month, report) = month_and_report(&harness);
+        assert_eq!((month.as_str(), report.as_str()), expected);
+    }
+
+    #[test]
+    fn a_month_can_be_picked_from_the_list() {
+        let dir = TempDir::unique("gui_month");
+        let mut harness = harness(month_model(&dir));
+        let combo = egui::accesskit::Role::ComboBox;
+        assert!(harness.query_by_role(combo).is_some(), "no list of months");
+        harness.get_by_role(combo).click();
+        harness.run_steps(3);
+        harness.get_by_label("Oktober 2026").click();
+        harness.run_steps(3);
+        let (month, report) = month_and_report(&harness);
+        assert_eq!((month.as_str(), report.as_str()), OCTOBER);
+    }
+
+    #[rstest]
+    #[case("202301", Some(false), Some(true))]
+    #[case("202611", Some(true), Some(true))]
+    #[case("202612", Some(true), Some(false))]
+    fn the_arrows_end_at_the_first_supported_and_the_current_month(
+        #[case] month: &str,
+        #[case] previous: Option<bool>,
+        #[case] next: Option<bool>,
+    ) {
+        let mut model = Model::for_month("202611".into());
+        model.set_month(month.into());
+        let harness = harness(model);
+        assert_eq!(
+            (
+                button_enabled(&harness, "Vorheriger Monat"),
+                button_enabled(&harness, "Nächster Monat")
+            ),
+            (previous, next)
+        );
     }
 }

@@ -48,6 +48,7 @@ README and code must always describe the same program.
 | `src/gui.rs` | The egui window: form, file dialogs, opening files, log |
 | `src/gui/model.rs` | State of the form, validation and background jobs, without any window |
 | `src/gui/inputs.rs` | Finds the newest reports of a month in the working directory |
+| `src/gui/month.rs` | Listing and labelling the months offered by the month picker |
 | `src/gui/settings.rs` | Remembers the working directory and the selected and exported reports and the window size (`settings.toml`) |
 | `src/gui/window.rs` | The size of the window, detecting when resizing is done |
 | `src/report_log.rs` | German console messages |
