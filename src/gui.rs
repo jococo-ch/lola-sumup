@@ -241,13 +241,16 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Request> {
         month_row(ui, model);
         path_row(ui, model, Field::SalesReport, &mut requested);
         path_row(ui, model, Field::TransactionReport, &mut requested);
-        if action_button(ui, "Zwischendatei erstellen").clicked() {
+        if action_button(ui, "Zwischendatei erstellen", None).clicked() {
             command = Some(Command::Prepare);
         }
         ui.separator();
         ui.heading("2. Exportieren");
         path_row(ui, model, Field::Intermediate, &mut requested);
-        if action_button(ui, "Berichte exportieren").clicked() {
+        let hint = model
+            .foreign_month()
+            .map(|month| format!("Achtung: Zwischendatei vom {}", month::label(&month)));
+        if action_button(ui, "Berichte exportieren", hint).clicked() {
             command = Some(Command::Export);
         }
         for (report, name) in REPORTS {
@@ -326,11 +329,17 @@ fn arrow_button(
     }
 }
 
-fn action_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+fn action_button(ui: &mut egui::Ui, text: &str, hint: Option<String>) -> egui::Response {
     let size = egui::vec2(ui.available_width(), SELECT_BUTTON.y);
     let layout = egui::Layout::right_to_left(egui::Align::Center);
-    ui.allocate_ui_with_layout(size, layout, |ui| ui.button(text))
-        .inner
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        let button = ui.button(text);
+        if let Some(hint) = hint {
+            ui.colored_label(ui.visuals().warn_fg_color, hint);
+        }
+        button
+    })
+    .inner
 }
 
 fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut Option<Request>) {
@@ -821,5 +830,25 @@ mod tests {
             ),
             (previous, next)
         );
+    }
+
+    #[rstest]
+    #[case("/a/intermediate_202610_x.xlsx", true)]
+    #[case("/a/intermediate_202611_x.xlsx", false)]
+    fn an_intermediate_file_of_another_month_is_pointed_out(
+        #[case] path: &str,
+        #[case] expected: bool,
+    ) {
+        let mut model = Model::for_month("202611".into());
+        model.intermediate = path.into();
+        let mut harness = harness(model);
+        let button = |h: &Harness<'static, State>| h.get_by_label("Berichte exportieren").rect();
+        let before = button(&harness);
+        let warning = "Achtung: Zwischendatei vom Oktober 2026";
+        assert_eq!(harness.query_by_label(warning).is_some(), expected);
+        harness.state_mut().0.intermediate.clear();
+        harness.run_steps(2);
+        assert!(harness.query_by_label(warning).is_none());
+        assert_eq!(button(&harness), before, "the layout must not jump");
     }
 }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -38,6 +39,44 @@ pub fn newest_intermediate(dir: &Path, month: &str) -> Option<PathBuf> {
         let rest = name.strip_prefix(&prefix)?;
         Some(!rest.starts_with(|c: char| c.is_ascii_digit()))
     })
+}
+
+const REPORTS: [&str; 5] = [
+    "mittagstisch",
+    "belegskontrolle",
+    "accounting",
+    "banana",
+    "details",
+];
+
+/// Finds the reports of the newest export of `month` (`<yyyymm>`) in `dir`, by their names.
+/// The exports are told apart by the timestamp in the file names, as reports of different ones must not be mixed.
+pub fn newest_export(dir: &Path, month: &str) -> BTreeMap<String, PathBuf> {
+    let mut exports: BTreeMap<String, BTreeMap<String, PathBuf>> = BTreeMap::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if let Some((report, timestamp)) = report_and_timestamp(&path, month)
+            && path.is_file()
+        {
+            exports.entry(timestamp).or_default().insert(report, path);
+        }
+    }
+    exports
+        .pop_last()
+        .map(|(_, reports)| reports)
+        .unwrap_or_default()
+}
+
+/// Splits a name like `banana_202611_20261201_215628.xlsx` into the report and the digits of the timestamp.
+fn report_and_timestamp(path: &Path, month: &str) -> Option<(String, String)> {
+    let name = path.file_name()?.to_str()?.strip_suffix(".xlsx")?;
+    let (report, rest) = name.split_once('_')?;
+    let timestamp = rest
+        .strip_prefix(month)?
+        .strip_prefix('_')?
+        .replacen('_', "", 1);
+    let is_timestamp = timestamp.len() == 14 && timestamp.bytes().all(|b| b.is_ascii_digit());
+    (REPORTS.contains(&report) && is_timestamp).then(|| (report.to_string(), timestamp))
 }
 
 /// Finds the most recently modified file with the `extension` in `dir` whose name `matches`.
@@ -135,5 +174,25 @@ mod tests {
             newest_intermediate(&dir.0, "202611"),
             expected.map(|n| dir.0.join(n))
         );
+    }
+
+    #[rstest]
+    #[case::none(&[], &[])]
+    #[case::one_run(&["banana_202611_20261201_100000.xlsx", "details_202611_20261201_100000.xlsx"], &["banana_202611_20261201_100000.xlsx", "details_202611_20261201_100000.xlsx"])]
+    #[case::runs_are_not_mixed(&["banana_202611_20261201_100000.xlsx", "details_202611_20261201_100000.xlsx", "details_202611_20261201_100001.xlsx"], &["details_202611_20261201_100001.xlsx"])]
+    #[case::time_in_name_counts(&["details_202611_20261201_100000.xlsx", "details_202611_20261202_090000.xlsx"], &["details_202611_20261202_090000.xlsx"])]
+    #[case::former_format(&["details_202611_20261201100000.xlsx"], &["details_202611_20261201100000.xlsx"])]
+    #[case::former_format_is_older(&["details_202611_20261201100000.xlsx", "details_202611_20261201_100001.xlsx"], &["details_202611_20261201_100001.xlsx"])]
+    #[case::incomplete_timestamp(&["details_202611_99999999.xlsx", "details_202611_20261201_100000.xlsx"], &["details_202611_20261201_100000.xlsx"])]
+    #[case::other_month(&["details_202610_20261201_100000.xlsx"], &[])]
+    #[case::other_files(&["summary_202611_20261201_100000.xlsx", "intermediate_202611_20261201_100000.xlsx", "details_202611_20261201_100000.csv", "details_202611_20261201_100000_mod.xlsx", "~$details_202611_20261201_100000.xlsx", "details_202611_x.xlsx", "details.xlsx", "details_202611_2026120ä_100000.xlsx"], &[])]
+    fn the_newest_export_of_the_month_is_found(#[case] files: &[&str], #[case] expected: &[&str]) {
+        let dir = TempDir::unique("inputs");
+        create(&dir.0, files);
+        let expected: BTreeMap<String, PathBuf> = expected
+            .iter()
+            .filter_map(|name| Some((name.split_once('_')?.0.to_string(), dir.0.join(name))))
+            .collect();
+        assert_eq!(newest_export(&dir.0, "202611"), expected);
     }
 }

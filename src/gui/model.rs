@@ -8,7 +8,9 @@ use std::thread::JoinHandle;
 use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
-use crate::gui::inputs::{newest_intermediate, newest_sales_report, newest_transaction_report};
+use crate::gui::inputs::{
+    newest_export, newest_intermediate, newest_sales_report, newest_transaction_report,
+};
 use crate::gui::month;
 use crate::gui::settings::{self, LastExport, Selection, Settings};
 use crate::gui::window::WindowSize;
@@ -76,7 +78,7 @@ struct Worker {
 pub enum Exported {
     #[default]
     Unknown,
-    /// Restored from the settings, limited to the files still existing.
+    /// Restored from the settings or found in the working directory.
     Restored(BTreeMap<String, PathBuf>),
     /// Written by this window. A missing report was skipped for not having any rows.
     Written(BTreeMap<String, PathBuf>),
@@ -194,6 +196,7 @@ impl Model {
         }
         model.fill_in_reports();
         model.fill_in_intermediate();
+        model.fill_in_exported();
         model.restore_selection();
         model.restore_exported();
         model
@@ -241,6 +244,7 @@ impl Model {
             self.drop_exported();
             self.applied_work_dir.clone_from(&dir);
             self.fill_in_intermediate();
+            self.fill_in_exported();
         }
         if !self.is_selected {
             self.fill_in_reports();
@@ -257,6 +261,13 @@ impl Model {
     }
 
     /// The current month at the time the window was started.
+    /// The month of the intermediate file if it is another one than the one selected.
+    pub fn foreign_month(&self) -> Option<String> {
+        let month = derive_month_from_intermediate(Some(self.intermediate.trim())).ok()?;
+        let month = month_in_range(&month).ok()?;
+        (month != self.applied_month).then_some(month)
+    }
+
     pub fn latest_month(&self) -> &str {
         &self.latest_month
     }
@@ -277,6 +288,7 @@ impl Model {
             self.drop_exported();
             self.fill_in_reports();
             self.fill_in_intermediate();
+            self.fill_in_exported();
             self.save_settings();
         }
     }
@@ -303,7 +315,8 @@ impl Model {
                 .reports
                 .iter()
                 .map(|(name, path)| (name.clone(), PathBuf::from(path)));
-            self.exported = Exported::Restored(paths.filter(|(_, path)| path.is_file()).collect());
+            let paths = paths.filter(|(_, path)| path.is_file()).collect();
+            self.exported = Exported::Restored(paths);
         }
     }
 
@@ -351,6 +364,11 @@ impl Model {
         self.sales_report = sales_report;
         self.transaction_report = transaction_report;
         self.applied_reports = self.reports();
+    }
+
+    fn fill_in_exported(&mut self) {
+        let dir = Path::new(&self.applied_work_dir);
+        self.exported = Exported::Restored(newest_export(dir, &self.applied_month));
     }
 
     fn fill_in_intermediate(&mut self) {
@@ -414,8 +432,24 @@ impl Model {
         self.log.clear();
         match self.job(command, ts) {
             Ok(job) => {
-                if let Job::Export { intermediate, .. } = &job {
-                    self.drop_exported();
+                if let Job::Export {
+                    intermediate,
+                    month,
+                    ..
+                } = &job
+                {
+                    self.exported = Exported::Unknown;
+                    self.settings.export = Some(LastExport {
+                        month: month.clone(),
+                        ..LastExport::default()
+                    });
+                    if let Some(foreign) = self.foreign_month() {
+                        self.log.push(LogEntry::Warning(format!(
+                            "Gewählt ist {}, exportiert wird aber {}, der Monat der Zwischendatei.",
+                            month::label(&self.applied_month),
+                            month::label(&foreign)
+                        )));
+                    }
                     self.save_settings();
                     if is_open(intermediate) {
                         self.log.push(LogEntry::Warning(
@@ -477,10 +511,9 @@ impl Model {
                     .iter()
                     .map(|(name, path)| (name.clone(), path.display().to_string()))
                     .collect();
-                self.settings.export = Some(LastExport {
-                    month: self.applied_month.clone(),
-                    reports,
-                });
+                if let Some(export) = &mut self.settings.export {
+                    export.reports = reports;
+                }
                 self.exported = Exported::Written(paths);
                 self.save_settings();
             }
@@ -1058,7 +1091,8 @@ mod tests {
         model.month = "202610".into();
         model.month_edited();
         assert!(offered(&model).is_empty());
-        assert!(offered(&reopened(&settings, "202611")).is_empty());
+        let saved = settings::load(&settings).map(|s| s.export);
+        assert_eq!(saved, Ok(None));
 
         let (_dir, settings, mut model) = exported();
         let other = work_dir_with(&[]);
@@ -1216,5 +1250,111 @@ mod tests {
         model.month = "202610".into();
         model.month_edited();
         assert_eq!(intermediate_of(&model), INTERMEDIATE_OCT);
+    }
+
+    const RUN: &str = "20261201_100000";
+
+    fn exports(model: &Model) -> Vec<String> {
+        let name = |report| model.exported.path(report)?.file_name()?.to_str();
+        REPORTS
+            .into_iter()
+            .filter_map(name)
+            .map(ToString::to_string)
+            .collect()
+    }
+
+    /// A working directory with an export run of two reports for each of the months.
+    fn with_exports(months: &[&str]) -> TempDir {
+        let names = months.iter().flat_map(|month| {
+            ["banana", "details"].map(|report| format!("{report}_{month}_{RUN}.xlsx"))
+        });
+        let names: Vec<String> = names.collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        work_dir_with(&names)
+    }
+
+    fn run_of(month: &str) -> Vec<String> {
+        ["banana", "details"]
+            .map(|report| format!("{report}_{month}_{RUN}.xlsx"))
+            .to_vec()
+    }
+
+    #[test]
+    fn the_exported_reports_follow_month_and_work_dir() {
+        let dir = with_exports(&["202610", "202611"]);
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        assert_eq!(exports(&model), run_of("202611"));
+        model.set_month("202610".into());
+        assert_eq!(exports(&model), run_of("202610"));
+        model.set_month("202609".into());
+        assert!(exports(&model).is_empty());
+        assert!(!model.exported.is_skipped("banana"));
+        model.set_month("202611".into());
+        assert_eq!(exports(&model), run_of("202611"));
+        let other = work_dir_with(&[]);
+        model.set_path(Field::WorkDir, &other.0);
+        assert!(exports(&model).is_empty());
+    }
+
+    #[test]
+    fn the_newest_export_is_found_at_the_start_unless_one_of_the_month_is_stored() {
+        let dir = with_exports(&["202611", "202612"]);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.set_path(Field::WorkDir, &dir.0);
+        for month in ["202611", "202612"] {
+            assert_eq!(exports(&reopened(&settings, month)), run_of(month));
+        }
+        let banana = dir.0.join("banana_202611_mine.xlsx");
+        std::fs::write(&banana, "").expect("should write");
+        let mut saved = settings::load(&settings).unwrap_or_default();
+        saved.export = Some(LastExport {
+            month: "202611".into(),
+            reports: [("banana".to_string(), banana.display().to_string())].into(),
+        });
+        assert_eq!(settings::save(&settings, &saved), Ok(()));
+        assert_eq!(
+            exports(&reopened(&settings, "202611")),
+            ["banana_202611_mine.xlsx"]
+        );
+        assert_eq!(exports(&reopened(&settings, "202612")), run_of("202612"));
+    }
+
+    #[rstest]
+    #[case("/a/intermediate_202610_x.xlsx", Some("202610"))]
+    #[case("/a/intermediate_202611_x.xlsx", None)]
+    #[case(" /a/intermediate_202611_x.xlsx ", None)]
+    #[case("", None)]
+    #[case("/a/other.xlsx", None)]
+    #[case("/a/intermediate_abcdef_x.xlsx", None)]
+    fn the_month_of_the_intermediate_file_is_compared(
+        #[case] path: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut model = Model::for_month("202611".into());
+        model.intermediate = path.into();
+        assert_eq!(model.foreign_month().as_deref(), expected);
+    }
+
+    #[test]
+    fn exporting_another_month_is_warned_about_and_stored_for_that_month() {
+        let warned = |model: &Model| {
+            model.log.iter().any(|entry| {
+                matches!(entry, LogEntry::Warning(m)
+                    if m.contains("November 2026") && m.contains("Oktober 2026"))
+            })
+        };
+        let (_dir, settings, mut model) = exported();
+        let intermediate = model.intermediate.clone();
+        assert!(!warned(&model));
+        model.set_month("202610".into());
+        model.set_path(Field::Intermediate, Path::new(&intermediate));
+        model.start(Command::Export, "t9", || ());
+        run_to_completion(&mut model);
+        assert!(warned(&model), "{:?}", model.log);
+        assert_eq!(offered(&model), REPORTS);
+        assert!(offered(&reopened(&settings, "202610")).is_empty());
+        assert_eq!(offered(&reopened(&settings, "202611")), REPORTS);
     }
 }

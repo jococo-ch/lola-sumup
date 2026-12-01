@@ -204,8 +204,14 @@ They are restored at the next start, unless the preset month is a different one.
 drops them and looks up the reports again. A stored report that does not exist anymore is looked up as well.
 
 The reports written by the last export are stored in the settings together with the month and offered again at the next start,
-as far as they still exist and unless the preset month is a different one. Changing the month or the `Arbeitsordner` or starting
-another export drops them. A report without any rows is not written.
+as far as they still exist and unless the preset month is a different one. Starting another export or changing the month
+or the `Arbeitsordner` drops them. A report without any rows is not written.
+
+If no export of the month is stored, the reports of the newest one in the `Arbeitsordner` are offered. The exports are told apart by the
+timestamp in the file names (`<report>_202611_20261201_215628.xlsx`), so reports of different exports are never mixed.
+
+If the intermediate file belongs to another month than the one selected, the window points it out, and exporting warns about it.
+The export uses the month of the intermediate file.
 
 Exporting warns if the intermediate file seems to be open in LibreOffice or Excel, as changes not saved are missing in the export.
 The warning is based on their lock files, which may be left over after a crash.
