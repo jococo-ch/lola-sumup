@@ -23,7 +23,7 @@ monthly closing process.
 Note: The program also included a third subcommand `close`. It was moved to a dedicated repository though:
 https://github.com/jococo-ch/lola.git
 
-## Versions - mostly related to changes in the sumup epxorts
+## Versions - mostly related to changes in the sumup exports
 
 In some months, the format of the sumup sales reports has changed.
 lola-sumup has been adapted in a non-backwards-compatible way.
@@ -307,7 +307,7 @@ The columns of the resulting accounting.xlsx file are defined as follows:
 - `10920/10910`: Tips LoLa paid via Card [`Tips_Card` - `MiTi_Tips_Card`]
 - `68450/10920`: Commission for Café, Vermietung, summer party, Deposit, Rental, Cultural Payments, i.e. w/o Mittagstisch [`Commission LoLa`]
 - `59991/20051`: LoLa sponsored reductions (`Sponsored Reductions`)
-- `59991/20120`: LoLa sponsored meals for stagaire (`Total Praktikum`)
+- `59991/20120`: LoLa sponsored meals for stagiaire (`Total Praktikum`)
 - `20051/10930`: Amount LoLa owes to Mittagstisch (`Debt to MiTi`)
 - `20051/30500`: Income LoLa from MiTi selling LoLa [`Gross MiTi (LoLa)` - `Contribution MiTi` = `Income LoLa MiTi`]
 - `10930/10100`: Payment to Mittagstisch (`Debt to MiTi` or `20051/10930`) - posting date according to the actual payment
@@ -434,9 +434,9 @@ The columns of the resulting details export file are defined as follows:
   - `MealCount_Regular`: Number of regular meals per day
   - `MealCount_Reduced`: Number of meals with reductions sponsored by LoLa per day
   - `MealCount_Children`: Number of children meals per day
-  - `MealCount_Praktikum`: Number of meals for stagaire sponsored by LoLa per day
-- Sponsored meal reduction for Stagaire
-  - `Total Praktikum`: Total for stagaire meals sponsored by LoLa per day
+  - `MealCount_Praktikum`: Number of meals for stagiaire sponsored by LoLa per day
+- Sponsored meal reduction for Stagiaire
+  - `Total Praktikum`: Total for stagiaire meals sponsored by LoLa per day
 
 ## Development
 
