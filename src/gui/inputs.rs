@@ -5,7 +5,8 @@ use chrono::NaiveDate;
 
 /// Finds the most recently modified sales report in `dir` covering days of `month` (`<yyyymm>`) only.
 pub fn newest_sales_report(dir: &Path, month: &str) -> Option<PathBuf> {
-    newest(dir, |name| {
+    newest(dir, "csv", |name| {
+        let name = name.to_lowercase();
         let rest = name.strip_prefix("verkaufsbericht-")?;
         let (from, rest) = rest.split_once('_')?;
         Some(covers(month, "%Y-%m-%d", from, rest.get(..10)?))
@@ -14,7 +15,8 @@ pub fn newest_sales_report(dir: &Path, month: &str) -> Option<PathBuf> {
 
 /// Finds the most recently modified transaction report in `dir` covering days of `month` (`<yyyymm>`) only.
 pub fn newest_transaction_report(dir: &Path, month: &str) -> Option<PathBuf> {
-    newest(dir, |name| {
+    newest(dir, "csv", |name| {
+        let name = name.to_lowercase();
         let (from, rest) = name.split_once('-')?;
         let (to, rest) = rest.split_once('-')?;
         Some(rest.contains("transactions-report") && covers(month, "%Y%m%d", from, to))
@@ -28,15 +30,25 @@ fn covers(month: &str, format: &str, from: &str, to: &str) -> bool {
     })
 }
 
-/// Finds the most recently modified CSV file in `dir` with a (lower case) name that `matches`.
-fn newest(dir: &Path, matches: impl Fn(&str) -> Option<bool>) -> Option<PathBuf> {
+/// Finds the most recently modified intermediate file of `month` (`<yyyymm>`) in `dir`.
+/// The case matters, as it does for the export.
+pub fn newest_intermediate(dir: &Path, month: &str) -> Option<PathBuf> {
+    let prefix = format!("intermediate_{month}");
+    newest(dir, "xlsx", |name| {
+        let rest = name.strip_prefix(&prefix)?;
+        Some(!rest.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
+/// Finds the most recently modified file with the `extension` in `dir` whose name `matches`.
+fn newest(dir: &Path, extension: &str, matches: impl Fn(&str) -> Option<bool>) -> Option<PathBuf> {
     std::fs::read_dir(dir)
         .ok()?
         .filter_map(|entry| {
             let path = entry.ok()?.path();
-            let name = path.file_name()?.to_str()?.to_lowercase();
-            let is_csv = path.extension()?.eq_ignore_ascii_case("csv");
-            let wanted = is_csv && matches(&name) == Some(true);
+            let name = path.file_name()?.to_str()?;
+            let has_extension = path.extension()?.eq_ignore_ascii_case(extension);
+            let wanted = has_extension && matches(name) == Some(true);
             let metadata = wanted.then(|| path.metadata().ok()).flatten()?;
             let modified = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
             metadata.is_file().then_some((modified, path))
@@ -103,5 +115,25 @@ mod tests {
         let dir = TempDir::unique("inputs");
         std::fs::create_dir(dir.0.join(SALES)).expect("should create the directory");
         assert_eq!(newest_sales_report(&dir.0, "202611"), None);
+    }
+
+    #[rstest]
+    #[case::newest(&["intermediate_202611_20261201_1.xlsx", "intermediate_202611_20261202_1.xlsx"], Some("intermediate_202611_20261201_1.xlsx"))]
+    #[case::edited_copy(&["intermediate_202611_1_mod.xlsx", "intermediate_202611_1.xlsx"], Some("intermediate_202611_1_mod.xlsx"))]
+    #[case::without_timestamp(&["intermediate_202611.xlsx"], Some("intermediate_202611.xlsx"))]
+    #[case::other_month(&["intermediate_202610_1.xlsx"], None)]
+    #[case::longer_number(&["intermediate_2026110_1.xlsx"], None)]
+    #[case::other_files(&["~$intermediate_202611_1.xlsx", ".~lock.intermediate_202611_1.xlsx#", "intermediate_202611_1.csv", "details_202611_1.xlsx"], None)]
+    #[case::not_accepted_by_the_export(&["Intermediate_202611_1.xlsx"], None)]
+    fn newest_intermediate_file_of_the_month_is_found(
+        #[case] files: &[&str],
+        #[case] expected: Option<&str>,
+    ) {
+        let dir = TempDir::unique("inputs");
+        create(&dir.0, files);
+        assert_eq!(
+            newest_intermediate(&dir.0, "202611"),
+            expected.map(|n| dir.0.join(n))
+        );
     }
 }

@@ -8,7 +8,7 @@ use std::thread::JoinHandle;
 use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
-use crate::gui::inputs::{newest_sales_report, newest_transaction_report};
+use crate::gui::inputs::{newest_intermediate, newest_sales_report, newest_transaction_report};
 use crate::gui::settings::{self, LastExport, Selection, Settings};
 use crate::gui::window::WindowSize;
 use crate::prepare::prepare;
@@ -190,6 +190,7 @@ impl Model {
             }
         }
         model.fill_in_reports();
+        model.fill_in_intermediate();
         model.restore_selection();
         model.restore_exported();
         model
@@ -236,6 +237,7 @@ impl Model {
             self.drop_selection();
             self.drop_exported();
             self.applied_work_dir.clone_from(&dir);
+            self.fill_in_intermediate();
         }
         if !self.is_selected {
             self.fill_in_reports();
@@ -261,6 +263,7 @@ impl Model {
             self.drop_selection();
             self.drop_exported();
             self.fill_in_reports();
+            self.fill_in_intermediate();
             self.save_settings();
         }
     }
@@ -335,6 +338,11 @@ impl Model {
         self.sales_report = sales_report;
         self.transaction_report = transaction_report;
         self.applied_reports = self.reports();
+    }
+
+    fn fill_in_intermediate(&mut self) {
+        let path = newest_intermediate(Path::new(&self.applied_work_dir), &self.applied_month);
+        self.intermediate = path.map_or_else(String::new, |path| path.display().to_string());
     }
 
     pub fn path_mut(&mut self, field: Field) -> &mut String {
@@ -1140,5 +1148,60 @@ mod tests {
             height: 700,
         };
         assert_eq!(reopened(&settings, "202611").window_size(), expected);
+    }
+
+    const INTERMEDIATE: &str = "intermediate_202611_t0.xlsx";
+    const INTERMEDIATE_OCT: &str = "intermediate_202610_t0.xlsx";
+
+    fn intermediate_of(model: &Model) -> &str {
+        model.intermediate.rsplit('/').next().unwrap_or_default()
+    }
+
+    #[test]
+    fn the_intermediate_file_follows_month_and_work_dir() {
+        let dir = work_dir_with(&[INTERMEDIATE, INTERMEDIATE_OCT]);
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        assert_eq!(intermediate_of(&model), INTERMEDIATE);
+        for (month, expected) in [
+            ("202610", INTERMEDIATE_OCT),
+            ("202609", ""),
+            ("202611", INTERMEDIATE),
+        ] {
+            model.month = month.into();
+            model.month_edited();
+            assert_eq!(intermediate_of(&model), expected);
+        }
+        let other = work_dir_with(&[]);
+        model.set_path(Field::WorkDir, &other.0);
+        assert_eq!(intermediate_of(&model), "");
+    }
+
+    #[test]
+    fn the_intermediate_file_is_found_at_the_start() {
+        let dir = work_dir_with(&[INTERMEDIATE]);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.set_path(Field::WorkDir, &dir.0);
+        assert_eq!(
+            intermediate_of(&reopened(&settings, "202611")),
+            INTERMEDIATE
+        );
+        assert_eq!(intermediate_of(&reopened(&settings, "202612")), "");
+    }
+
+    #[test]
+    fn a_selected_intermediate_file_is_kept_until_the_month_changes() {
+        let dir = work_dir_with(&[INTERMEDIATE, INTERMEDIATE_OCT]);
+        let mut model = Model::for_month("202611".into());
+        model.set_path(Field::WorkDir, &dir.0);
+        model.set_path(Field::Intermediate, Path::new("/a/other.xlsx"));
+        model.work_dir_edited();
+        model.month_edited();
+        model.set_path(Field::SalesReport, &dir.0.join(INTERMEDIATE));
+        assert_eq!(intermediate_of(&model), "other.xlsx");
+        model.month = "202610".into();
+        model.month_edited();
+        assert_eq!(intermediate_of(&model), INTERMEDIATE_OCT);
     }
 }
