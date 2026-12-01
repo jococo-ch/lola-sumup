@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5](https://github.com/jococo-ch/lola-sumup/compare/v0.5.4...v0.5.5) - 2026-12-01
+
+### Fixed
+
+- bump cargo-dist to 0.34.0 to replace the unsupported macos-14 runner ([#609](https://github.com/jococo-ch/lola-sumup/pull/609))
+
 ## [0.5.4](https://github.com/jococo-ch/lola-sumup/compare/v0.5.3...v0.5.4) - 2026-12-01
 
 ### Fixed
