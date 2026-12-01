@@ -37,6 +37,7 @@ lola-sumup has been adapted in a non-backwards-compatible way.
 | 0.4.1   | As of March 2026 - working with new sales report columns Category and SKU |
 | 0.4.10  | As of April 2026 - with renamed columns Kategorie and Artikelnummer |
 | 0.5.2   | As of September 2026 - with new format of sumup transaction report |
+| 0.5.4   | As of November 2026 - with new format of sumup transaction report (semicolon separated, timestamps in UTC, including cash) |
 
 ## CLI
 
@@ -79,6 +80,14 @@ Options:
 It produces a file named e.g. `intermediate_202604_20260503142215.xlsx`,
 where `202604` is the processed month with the timestamp indicating when the process was executed
 (03. May 2026 14:22:15).
+
+#### Expected input files
+
+- The sales report is separated by comma, the transaction report by semicolon.
+- The two reports are matched by `Transaktionsnummer` (sales report) and `Referenz` (transaction report).
+- `Zeitstempel` of the transaction report is in UTC and is converted to local time (`Europe/Zurich`). The sales report is in local time.
+- Only non-cash rows with `Transaktionsart` `Zahlung` are used from the transaction report. Cash transactions are derived from the sales report, refunds are recognized by `Typ` in the sales report.
+- The step fails if a successful non-cash transaction is present in only one of the two reports.
 
 #### Manual redaction of existing transactions
 
