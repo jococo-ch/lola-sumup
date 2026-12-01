@@ -183,6 +183,7 @@ listing the underlying transactions from the intermediate file.
 - `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
 - `1. Vorbereiten`: The prepare step. The month is preset to the previous month. Both reports are preset from the `Arbeitsordner`, see below.
 - `2. Exportieren`: The export step. The intermediate file is preset once it has been created. The month is derived from its file name.
+- `Öffnen`: Opens the intermediate file or a report with the default program of the operating system. Only available if the file exists.
 
 Messages, warnings and errors are shown in the lower part of the window. Closing the window while a step is running
 lets that step complete first.
@@ -197,6 +198,15 @@ Of the files covering days of the selected month only, the most recently modifie
 Once a report has been selected or typed in, both reports are kept and stored in the settings together with the month.
 They are restored at the next start, unless the preset month is a different one. Changing the month or the `Arbeitsordner`
 drops them and looks up the reports again. A stored report that does not exist anymore is looked up as well.
+
+The reports written by the last export are stored in the settings together with the month and offered again at the next start,
+as far as they still exist and unless the preset month is a different one. Changing the month or the `Arbeitsordner` or starting
+another export drops them. A report without any rows is not written.
+
+Exporting warns if the intermediate file seems to be open in LibreOffice or Excel, as changes not saved are missing in the export.
+The warning is based on their lock files, which may be left over after a crash.
+
+On macOS, the intermediate file should not be edited in Numbers: it does not save xlsx files directly, but needs an export as Excel file.
 
 The settings are stored in `lola-sumup/settings.toml` within the configuration directory of the user:
 `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS.

@@ -45,10 +45,10 @@ README and code must always describe the same program.
 | `src/export/export_details.rs` | Per-day aggregation every other export derives from |
 | `src/export/export_*.rs` | One module per export |
 | `src/export/posting.rs` | Account pairs for the postings |
-| `src/gui.rs` | The egui window: form, file dialogs, log |
+| `src/gui.rs` | The egui window: form, file dialogs, opening files, log |
 | `src/gui/model.rs` | State of the form, validation and background jobs, without any window |
 | `src/gui/inputs.rs` | Finds the newest reports of a month in the working directory |
-| `src/gui/settings.rs` | Remembers the working directory and the selected reports (`settings.toml`) |
+| `src/gui/settings.rs` | Remembers the working directory and the selected and exported reports (`settings.toml`) |
 | `src/report_log.rs` | German console messages |
 | `src/test_fixtures.rs`, `src/test_utils.rs` | rstest fixtures, `assert_dataframe`; test-only |
 | `samples/` | Small sample inputs |

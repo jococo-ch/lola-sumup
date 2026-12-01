@@ -40,13 +40,14 @@ struct Output<'a> {
     ts: &'a str,
 }
 
+/// Writes the reports, returning the name and path of each one that was not skipped for having no rows.
 pub fn export(
     input_path: &Path,
     output_dir: &Path,
     month: &str,
     ts: &str,
     log: &mut dyn FnMut(String),
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Vec<(&'static str, PathBuf)>, Box<dyn Error>> {
     let raw_df = read_intermediate_from_excel(input_path, month)?;
 
     warn_on_zero_value_trx(&raw_df, log)?;
@@ -58,11 +59,32 @@ pub fn export(
     };
     let (df_det, df_acc, df_banana, raw_df_corr) = crunch_data(&raw_df.clone(), month)?;
 
-    export_details(&output, log, &df_det, &raw_df_corr)?;
-    export_mittagstisch(&output, log, &df_det, &raw_df_corr)?;
-    export_accounting(&output, log, &df_acc, &raw_df_corr)?;
-    export_reconciliation(&output, log, &df_det, &raw_df_corr)?;
-    export_banana(&output, log, &df_banana, &raw_df_corr)
+    let reports = [
+        (
+            "details",
+            export_details(&output, log, &df_det, &raw_df_corr)?,
+        ),
+        (
+            "mittagstisch",
+            export_mittagstisch(&output, log, &df_det, &raw_df_corr)?,
+        ),
+        (
+            "accounting",
+            export_accounting(&output, log, &df_acc, &raw_df_corr)?,
+        ),
+        (
+            "belegskontrolle",
+            export_reconciliation(&output, log, &df_det, &raw_df_corr)?,
+        ),
+        (
+            "banana",
+            export_banana(&output, log, &df_banana, &raw_df_corr)?,
+        ),
+    ];
+    Ok(reports
+        .into_iter()
+        .filter_map(|(name, path)| Some((name, path?)))
+        .collect())
 }
 
 #[allow(clippy::too_many_lines)]
@@ -264,9 +286,8 @@ fn export_details(
     log: &mut dyn FnMut(String),
     df: &DataFrame,
     df_trx: &DataFrame,
-) -> Result<(), Box<dyn Error>> {
-    write_to_file(df, df_trx, "details", output, log)?;
-    Ok(())
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
+    write_to_file(df, df_trx, "details", output, log)
 }
 
 fn export_mittagstisch(
@@ -274,15 +295,14 @@ fn export_mittagstisch(
     log: &mut dyn FnMut(String),
     df_det: &DataFrame,
     df_trx: &DataFrame,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
     let df_miti = gather_df_miti(df_det)?;
     let df_miti_trx = df_trx
         .clone()
         .lazy()
         .filter(col("Topic").eq(lit(Topic::MiTi.to_string())))
         .collect()?;
-    write_to_file(&df_miti, &df_miti_trx, "mittagstisch", output, log)?;
-    Ok(())
+    write_to_file(&df_miti, &df_miti_trx, "mittagstisch", output, log)
 }
 
 fn export_reconciliation(
@@ -290,10 +310,9 @@ fn export_reconciliation(
     log: &mut dyn FnMut(String),
     df_det: &DataFrame,
     df_trx: &DataFrame,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
     let df_reconciliation = gather_df_reconciliation(df_det)?;
-    write_to_file(&df_reconciliation, df_trx, "belegskontrolle", output, log)?;
-    Ok(())
+    write_to_file(&df_reconciliation, df_trx, "belegskontrolle", output, log)
 }
 
 fn export_accounting(
@@ -301,7 +320,7 @@ fn export_accounting(
     log: &mut dyn FnMut(String),
     df_acc: &DataFrame,
     df_trx: &DataFrame,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
     write_to_file(df_acc, df_trx, "accounting", output, log)
 }
 
@@ -352,7 +371,7 @@ fn export_banana(
     log: &mut dyn FnMut(String),
     df_banana: &DataFrame,
     df_trx: &DataFrame,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
     write_to_file(df_banana, df_trx, "banana", output, log)
 }
 
@@ -388,7 +407,7 @@ fn write_to_file(
     prefix: &str,
     output: &Output,
     log: &mut dyn FnMut(String),
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<PathBuf>, Box<dyn Error>> {
     // work around https://github.com/jmcnamara/polars_excel_writer/issues/26
     let mut trx_df = trx_df.clone();
     trx_df.rechunk_mut();
@@ -399,10 +418,10 @@ fn write_to_file(
     ];
     if let Some(empty_sheet) = first_empty_sheet(&sheets) {
         log(skipped_message(prefix, empty_sheet));
-        return Ok(());
+        return Ok(None);
     }
 
-    let path = &output
+    let path = output
         .dir
         .join(path_with_prefix(prefix, output.month, output.ts));
     let mut excel_writer = PolarsExcelWriter::new();
@@ -423,10 +442,10 @@ fn write_to_file(
     excel_writer.write_dataframe_to_worksheet(&trx_df, worksheet, 0, 0)?;
     excel_writer.set_column_format("Time", "HH:MM:SS");
 
-    workbook.save(path)?;
+    workbook.save(&path)?;
 
-    log(exported_message(prefix, path, &sheets));
-    Ok(())
+    log(exported_message(prefix, &path, &sheets));
+    Ok(Some(path))
 }
 
 /// return the last of the month from provided `month`
@@ -562,6 +581,41 @@ mod tests {
                 "mittagstisch_202611_export_dir_test.xlsx",
             ]
         );
+    }
+
+    #[test]
+    fn export_returns_the_paths_of_the_reports_written() {
+        let dir = TempDir::unique("export_paths");
+        let input = prepare_intermediate(&dir.0);
+        let written = export(&input, &dir.0, "202611", "ts", &mut |_| ()).unwrap_or_default();
+        let expected = [
+            "details",
+            "mittagstisch",
+            "accounting",
+            "belegskontrolle",
+            "banana",
+        ]
+        .map(|name| (name, dir.0.join(format!("{name}_202611_ts.xlsx"))));
+        assert_eq!(written, expected);
+        assert!(written.iter().all(|(_, path)| path.is_file()));
+    }
+
+    #[test]
+    fn a_skipped_report_has_no_path() {
+        let dir = TempDir::unique("export_skipped");
+        let output = Output {
+            dir: &dir.0,
+            month: "202611",
+            ts: "ts",
+        };
+        let path = write_to_file(
+            &DataFrame::empty(),
+            &DataFrame::empty(),
+            "banana",
+            &output,
+            &mut |_| (),
+        );
+        assert_eq!(path.map_err(|e| e.to_string()), Ok(None));
     }
 
     #[test]

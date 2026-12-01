@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -8,7 +9,7 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
 use crate::gui::inputs::{newest_sales_report, newest_transaction_report};
-use crate::gui::settings::{self, Selection, Settings};
+use crate::gui::settings::{self, LastExport, Selection, Settings};
 use crate::prepare::prepare;
 use crate::{derive_month_from_intermediate, intermediate_file, month_in_range};
 
@@ -48,17 +49,50 @@ pub enum Job {
 pub enum LogEntry {
     Info(String),
     Success(String),
+    Warning(String),
     Error(String),
+}
+
+/// What a job has written.
+enum Done {
+    Prepared(Option<PathBuf>),
+    Exported(BTreeMap<String, PathBuf>),
 }
 
 enum Event {
     Message(String),
-    Finished(Result<Option<PathBuf>, String>),
+    Finished(Result<Done, String>),
 }
 
 struct Worker {
     events: Receiver<Event>,
     handle: Option<JoinHandle<()>>,
+}
+
+/// The reports offered to be opened, by their names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Exported {
+    #[default]
+    Unknown,
+    /// Restored from the settings, limited to the files still existing.
+    Restored(BTreeMap<String, PathBuf>),
+    /// Written by this window. A missing report was skipped for not having any rows.
+    Written(BTreeMap<String, PathBuf>),
+}
+
+impl Exported {
+    pub fn path(&self, report: &str) -> Option<&Path> {
+        match self {
+            Exported::Unknown => None,
+            Exported::Restored(paths) | Exported::Written(paths) => {
+                paths.get(report).map(PathBuf::as_path)
+            }
+        }
+    }
+
+    pub fn is_skipped(&self, report: &str) -> bool {
+        matches!(self, Exported::Written(paths) if !paths.contains_key(report))
+    }
 }
 
 /// The state of the form, independent of any window.
@@ -69,6 +103,7 @@ pub struct Model {
     pub transaction_report: String,
     pub intermediate: String,
     pub work_dir: String,
+    pub exported: Exported,
     pub log: Vec<LogEntry>,
     settings_path: Option<PathBuf>,
     settings: Settings,
@@ -88,10 +123,10 @@ pub fn previous_month(today: NaiveDate) -> String {
     format!("{year:04}{month:02}")
 }
 
-type Outcome = Result<Option<PathBuf>, Box<dyn Error>>;
+type Outcome = Result<Done, Box<dyn Error>>;
 
 impl Job {
-    /// Runs the job, returning the path of the intermediate file if it has written one.
+    /// Runs the job, returning what it has written.
     fn run(&self, log: &mut dyn FnMut(String)) -> Outcome {
         match self {
             Job::Prepare {
@@ -101,7 +136,9 @@ impl Job {
                 month,
             } => {
                 prepare(sales_report, transaction_report, output_path, month, log)?;
-                Ok(output_path.exists().then(|| output_path.clone()))
+                Ok(Done::Prepared(
+                    output_path.exists().then(|| output_path.clone()),
+                ))
             }
             Job::Export {
                 intermediate,
@@ -109,8 +146,14 @@ impl Job {
                 month,
                 ts,
             } => {
-                export(intermediate, output_dir, month, ts, log)?;
-                Ok(None)
+                let reports = export(intermediate, output_dir, month, ts, log)?;
+                let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
+                Ok(Done::Exported(
+                    reports
+                        .into_iter()
+                        .map(|(name, path)| (name.to_string(), absolute(path)))
+                        .collect(),
+                ))
             }
         }
     }
@@ -147,6 +190,7 @@ impl Model {
         }
         model.fill_in_reports();
         model.restore_selection();
+        model.restore_exported();
         model
     }
 
@@ -189,6 +233,7 @@ impl Model {
         }
         if dir != self.applied_work_dir {
             self.drop_selection();
+            self.drop_exported();
             self.applied_work_dir.clone_from(&dir);
         }
         if !self.is_selected {
@@ -213,6 +258,7 @@ impl Model {
         if month != self.applied_month {
             self.applied_month = month;
             self.drop_selection();
+            self.drop_exported();
             self.fill_in_reports();
             self.save_settings();
         }
@@ -230,6 +276,23 @@ impl Model {
             transaction_report: existing(&self.transaction_report),
         });
         self.save_settings();
+    }
+
+    fn restore_exported(&mut self) {
+        if let Some(export) = &self.settings.export
+            && export.month == self.applied_month
+        {
+            let paths = export
+                .reports
+                .iter()
+                .map(|(name, path)| (name.clone(), PathBuf::from(path)));
+            self.exported = Exported::Restored(paths.filter(|(_, path)| path.is_file()).collect());
+        }
+    }
+
+    fn drop_exported(&mut self) {
+        self.exported = Exported::Unknown;
+        self.settings.export = None;
     }
 
     fn drop_selection(&mut self) {
@@ -316,7 +379,18 @@ impl Model {
         }
         self.log.clear();
         match self.job(command, ts) {
-            Ok(job) => self.spawn(move |log| job.run(log), wake),
+            Ok(job) => {
+                if let Job::Export { intermediate, .. } = &job {
+                    self.drop_exported();
+                    self.save_settings();
+                    if is_open(intermediate) {
+                        self.log.push(LogEntry::Warning(
+                            "Die Zwischendatei scheint noch geöffnet zu sein. Nicht gespeicherte Änderungen fehlen im Export.".into(),
+                        ));
+                    }
+                }
+                self.spawn(move |log| job.run(log), wake);
+            }
             Err(message) => self.log.push(LogEntry::Error(message)),
         }
     }
@@ -348,17 +422,35 @@ impl Model {
         }
     }
 
-    fn finish(&mut self, result: Result<Option<PathBuf>, String>) {
+    fn finish(&mut self, result: Result<Done, String>) {
         self.worker = None;
-        self.log.push(match result {
-            Ok(intermediate) => {
-                if let Some(path) = intermediate {
-                    self.intermediate = path.display().to_string();
-                }
+        let entry = match result {
+            Ok(done) => {
+                self.take_over(done);
                 LogEntry::Success("Fertig.".into())
             }
             Err(message) => LogEntry::Error(message),
-        });
+        };
+        self.log.push(entry);
+    }
+
+    fn take_over(&mut self, done: Done) {
+        match done {
+            Done::Prepared(Some(path)) => self.intermediate = path.display().to_string(),
+            Done::Prepared(None) => {}
+            Done::Exported(paths) => {
+                let reports = paths
+                    .iter()
+                    .map(|(name, path)| (name.clone(), path.display().to_string()))
+                    .collect();
+                self.settings.export = Some(LastExport {
+                    month: self.applied_month.clone(),
+                    reports,
+                });
+                self.exported = Exported::Written(paths);
+                self.save_settings();
+            }
+        }
     }
 }
 
@@ -393,6 +485,17 @@ fn run_guarded(
         Err(format!("Unerwarteter Fehler: {reason}"))
     });
     send(Event::Finished(result));
+}
+
+/// Whether `LibreOffice` or Excel have left a lock file next to the file at `path`.
+fn is_open(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            [format!(".~lock.{name}#"), format!("~${name}")]
+                .iter()
+                .any(|lock| path.with_file_name(lock).exists())
+        })
 }
 
 fn absolute(path: &str) -> String {
@@ -843,5 +946,157 @@ mod tests {
         let saved = settings::load(&settings).unwrap_or_default();
         assert_eq!(saved.work_dir.as_deref(), Some("/no/such"));
         assert!(saved.selection.is_some());
+    }
+
+    const REPORTS: [&str; 5] = [
+        "accounting",
+        "banana",
+        "belegskontrolle",
+        "details",
+        "mittagstisch",
+    ];
+
+    /// A window having run both steps, and the path of its settings.
+    fn exported() -> (TempDir, PathBuf, Model) {
+        let dir = TempDir::unique("gui_exported");
+        let (sales, trx) = write_sample_reports(&dir.0);
+        let settings = dir.0.join("settings.toml");
+        let mut model = Model::restore("202611".into(), Some(settings.clone()));
+        model.set_path(Field::WorkDir, &dir.0);
+        model.set_path(Field::SalesReport, &sales);
+        model.set_path(Field::TransactionReport, &trx);
+        for (command, ts) in [(Command::Prepare, "t1"), (Command::Export, "t2")] {
+            model.start(command, ts, || ());
+            run_to_completion(&mut model);
+        }
+        (dir, settings, model)
+    }
+
+    fn offered(model: &Model) -> Vec<&str> {
+        REPORTS
+            .into_iter()
+            .filter(|report| model.exported.path(report).is_some())
+            .collect()
+    }
+
+    fn reopened(settings: &Path, month: &str) -> Model {
+        Model::restore(month.into(), Some(settings.into()))
+    }
+
+    #[test]
+    fn the_exported_reports_are_offered_and_restored() {
+        let (dir, settings, model) = exported();
+        let restored = reopened(&settings, "202611");
+        for model in [&model, &restored] {
+            for report in REPORTS {
+                assert_eq!(
+                    model.exported.path(report),
+                    Some(dir.0.join(format!("{report}_202611_t2.xlsx")).as_path())
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn each_vanished_report_is_not_restored() {
+        let (dir, settings, _) = exported();
+        for report in ["accounting", "details"] {
+            let path = dir.0.join(format!("{report}_202611_t2.xlsx"));
+            std::fs::remove_file(path).expect("should remove");
+        }
+        let model = reopened(&settings, "202611");
+        assert_eq!(
+            offered(&model),
+            ["banana", "belegskontrolle", "mittagstisch"]
+        );
+        assert!(!model.exported.is_skipped("accounting"));
+    }
+
+    #[test]
+    fn the_reports_of_another_month_are_not_restored() {
+        let (_dir, settings, _) = exported();
+        assert!(offered(&reopened(&settings, "202612")).is_empty());
+    }
+
+    #[test]
+    fn changing_the_month_or_work_dir_drops_the_exported_reports() {
+        let (_dir, settings, mut model) = exported();
+        model.month = "202610".into();
+        model.month_edited();
+        assert!(offered(&model).is_empty());
+        assert!(offered(&reopened(&settings, "202611")).is_empty());
+
+        let (_dir, settings, mut model) = exported();
+        let other = work_dir_with(&[]);
+        model.set_path(Field::WorkDir, &other.0);
+        assert!(offered(&model).is_empty());
+        assert!(offered(&reopened(&settings, "202611")).is_empty());
+    }
+
+    #[test]
+    fn selecting_another_report_keeps_the_exported_reports() {
+        let (dir, settings, mut model) = exported();
+        model.set_path(Field::SalesReport, &dir.0.join("sales.csv"));
+        assert_eq!(offered(&model), REPORTS);
+        assert_eq!(offered(&reopened(&settings, "202611")), REPORTS);
+    }
+
+    #[test]
+    fn a_failed_export_offers_no_reports_but_an_invalid_input_keeps_them() {
+        let (dir, settings, mut model) = exported();
+        let good = std::mem::take(&mut model.intermediate);
+        model.start(Command::Export, "t3", || ());
+        assert_eq!(offered(&model), REPORTS);
+
+        let broken = dir.0.join("intermediate_202611_broken.xlsx");
+        std::fs::write(&broken, "no workbook").expect("should write");
+        model.intermediate = broken.display().to_string();
+        model.start(Command::Export, "t4", || ());
+        run_to_completion(&mut model);
+        assert!(offered(&model).is_empty());
+        assert!(!model.exported.is_skipped("banana"));
+        assert!(offered(&reopened(&settings, "202611")).is_empty());
+
+        model.intermediate = good;
+        model.start(Command::Export, "t5", || ());
+        run_to_completion(&mut model);
+        assert_eq!(offered(&model), REPORTS);
+    }
+
+    #[test]
+    fn preparing_keeps_the_exported_reports() {
+        let (_dir, _, mut model) = exported();
+        model.start(Command::Prepare, "t3", || ());
+        run_to_completion(&mut model);
+        assert_eq!(offered(&model), REPORTS);
+    }
+
+    #[test]
+    fn a_report_not_written_is_skipped() {
+        let written = BTreeMap::from([("banana".to_string(), PathBuf::from("/b.xlsx"))]);
+        let exported = Exported::Written(written);
+        assert!(exported.is_skipped("details"));
+        assert!(!exported.is_skipped("banana"));
+        assert!(!Exported::Unknown.is_skipped("details"));
+    }
+
+    #[rstest]
+    #[case::libre_office(".~lock.intermediate_202611_t1.xlsx#", true)]
+    #[case::excel("~$intermediate_202611_t1.xlsx", true)]
+    #[case::other_file(".~lock.intermediate_202611_t0.xlsx#", false)]
+    fn exporting_an_open_intermediate_file_is_warned_about(
+        #[case] lock_file: &str,
+        #[case] expected: bool,
+    ) {
+        let (dir, _, mut model) = exported();
+        std::fs::write(dir.0.join(lock_file), "").expect("should write");
+        model.start(Command::Export, "t3", || ());
+        run_to_completion(&mut model);
+        let warned = model
+            .log
+            .iter()
+            .any(|entry| matches!(entry, LogEntry::Warning(m) if m.contains("noch geöffnet")));
+        assert_eq!(warned, expected);
+        assert_eq!(offered(&model), REPORTS);
     }
 }

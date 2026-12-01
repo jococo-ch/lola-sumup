@@ -22,6 +22,7 @@ rfd = "0.18"
 pollster = "1"
 toml = "1"
 dirs = "6"
+open = "5"
 
 [dependencies.polars]
 version = "0.55"

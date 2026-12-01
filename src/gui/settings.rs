@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -8,6 +9,14 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub work_dir: Option<String>,
     pub selection: Option<Selection>,
+    pub export: Option<LastExport>,
+}
+
+/// The reports written by the last export, by their names.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastExport {
+    pub month: String,
+    pub reports: BTreeMap<String, String>,
 }
 
 /// The reports in use once the user has selected at least one of them explicitly.

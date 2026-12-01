@@ -98,6 +98,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 ts,
                 &mut |message| println!("{message}"),
             )
+            .map(|_| ())
         }
     }
 }

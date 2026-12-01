@@ -1,6 +1,6 @@
 use std::error::Error;
-use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use chrono::Local;
 use eframe::egui;
@@ -17,8 +17,8 @@ mod settings;
 pub fn run() -> Result<(), Box<dyn Error>> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 680.0])
-            .with_min_inner_size([560.0, 420.0]),
+            .with_inner_size([900.0, 820.0])
+            .with_min_inner_size([560.0, 560.0]),
         ..Default::default()
     };
     eframe::run_native(
@@ -33,10 +33,28 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 }
 
 const SELECT_BUTTON: egui::Vec2 = egui::vec2(96.0, 20.0);
+const OPEN_BUTTON: egui::Vec2 = egui::vec2(72.0, 20.0);
+
+/// The reports in the order shown, with their labels.
+const REPORTS: [(&str, &str); 5] = [
+    ("mittagstisch", "Mittagstisch"),
+    ("belegskontrolle", "Belegskontrolle"),
+    ("accounting", "Accounting"),
+    ("banana", "Banana"),
+    ("details", "Details"),
+];
+
+/// What the user wants the window to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Request {
+    Select(Field),
+    Open(PathBuf),
+}
 
 struct App {
     model: Model,
     dialog: Option<(Field, Receiver<Option<PathBuf>>)>,
+    open_errors: (Sender<String>, Receiver<String>),
 }
 
 impl App {
@@ -47,6 +65,7 @@ impl App {
                 settings::default_path(),
             ),
             dialog: None,
+            open_errors: channel(),
         }
     }
 
@@ -80,6 +99,20 @@ impl App {
         });
     }
 
+    /// Opens the file with the default program, in the background as this waits for the launcher.
+    fn open_file(&self, path: PathBuf, ctx: &egui::Context) {
+        let sender = self.open_errors.0.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let path = std::path::absolute(&path).unwrap_or(path);
+            if let Err(e) = open::that_detached(&path) {
+                let message = format!("{} konnte nicht geöffnet werden: {e}", path.display());
+                let _ = sender.send(message);
+                ctx.request_repaint();
+            }
+        });
+    }
+
     fn poll_dialog(&mut self) {
         let Some((field, receiver)) = &self.dialog else {
             return;
@@ -101,6 +134,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.model.poll();
         self.poll_dialog();
+        while let Ok(message) = self.open_errors.1.try_recv() {
+            self.model.log.push(LogEntry::Error(message));
+        }
         let enabled = self.dialog.is_none();
         let requested = egui::CentralPanel::default()
             .show(ui, |ui| {
@@ -108,14 +144,16 @@ impl eframe::App for App {
                     .inner
             })
             .inner;
-        if let Some(field) = requested {
-            self.open_dialog(field, ui.ctx(), frame);
+        match requested {
+            Some(Request::Select(field)) => self.open_dialog(field, ui.ctx(), frame),
+            Some(Request::Open(path)) => self.open_file(path, ui.ctx()),
+            None => {}
         }
     }
 }
 
-/// Shows the form, returning the field the user wants to select a path for.
-fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Field> {
+/// Shows the form, returning what is to be done outside of it.
+fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Request> {
     let mut requested = None;
     let mut command = None;
     let idle = !model.is_running();
@@ -143,6 +181,9 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Field> {
         path_row(ui, model, Field::Intermediate, &mut requested);
         if action_button(ui, "Berichte exportieren").clicked() {
             command = Some(Command::Export);
+        }
+        for (report, name) in REPORTS {
+            report_row(ui, model, report, name, &mut requested);
         }
     });
     ui.separator();
@@ -180,7 +221,7 @@ fn action_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
         .inner
 }
 
-fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut Option<Field>) {
+fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut Option<Request>) {
     let name = label_of(field);
     let is_report = matches!(field, Field::SalesReport | Field::TransactionReport);
     let hint = if is_report && !model.work_dir.trim().is_empty() {
@@ -190,7 +231,11 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
     };
     ui.horizontal(|ui| {
         let label = row_label(ui, name);
-        let width = ui.available_width() - SELECT_BUTTON.x - ui.spacing().item_spacing.x;
+        let spacing = ui.spacing().item_spacing.x;
+        let mut width = ui.available_width() - SELECT_BUTTON.x - spacing;
+        if field == Field::Intermediate {
+            width -= OPEN_BUTTON.x + spacing;
+        }
         let text = egui::TextEdit::singleline(model.path_mut(field)).hint_text(hint);
         let edit = ui
             .add_sized([width.max(100.0), SELECT_BUTTON.y], text)
@@ -202,6 +247,10 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
                 Field::Intermediate => {}
             }
         }
+        if field == Field::Intermediate {
+            let path = PathBuf::from(model.intermediate.trim());
+            open_button(ui, name, Some(&path), requested);
+        }
         let button = ui.add_sized(SELECT_BUTTON, egui::Button::new("Auswählen…"));
         button.widget_info(|| {
             egui::WidgetInfo::labeled(
@@ -211,9 +260,65 @@ fn path_row(ui: &mut egui::Ui, model: &mut Model, field: Field, requested: &mut 
             )
         });
         if button.clicked() {
-            *requested = Some(field);
+            *requested = Some(Request::Select(field));
         }
     });
+}
+
+fn report_row(
+    ui: &mut egui::Ui,
+    model: &Model,
+    report: &str,
+    name: &str,
+    requested: &mut Option<Request>,
+) {
+    let path = model.exported.path(report);
+    let file_name = path
+        .and_then(Path::file_name)
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let hint = if model.exported.is_skipped(report) {
+        "nicht erstellt (keine Zeilen)"
+    } else {
+        ""
+    };
+    ui.horizontal(|ui| {
+        let label = row_label(ui, name);
+        let width = ui.available_width() - OPEN_BUTTON.x - ui.spacing().item_spacing.x;
+        let mut read_only = file_name.as_str();
+        let text = egui::TextEdit::singleline(&mut read_only).hint_text(hint);
+        let edit = ui
+            .add_sized([width.max(100.0), OPEN_BUTTON.y], text)
+            .labelled_by(label.id);
+        if let Some(path) = path {
+            edit.on_hover_text(path.display().to_string());
+        }
+        open_button(ui, name, path, requested);
+    });
+}
+
+/// Offers to open the file at `path` unless it does not exist.
+fn open_button(
+    ui: &mut egui::Ui,
+    name: &str,
+    path: Option<&Path>,
+    requested: &mut Option<Request>,
+) {
+    let path = path.filter(|path| path.is_file());
+    let enabled = ui.is_enabled() && path.is_some();
+    let button = ui
+        .add_enabled_ui(path.is_some(), |ui| {
+            ui.add_sized(OPEN_BUTTON, egui::Button::new("Öffnen"))
+        })
+        .inner;
+    button.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{name} öffnen"))
+    });
+    if button.clicked()
+        && let Some(path) = path
+    {
+        *requested = Some(Request::Open(path.to_path_buf()));
+    }
 }
 
 fn show_log(ui: &mut egui::Ui, model: &Model) {
@@ -231,6 +336,7 @@ fn show_log(ui: &mut egui::Ui, model: &Model) {
                 let (text, color) = match entry {
                     LogEntry::Info(text) => (text, ui.visuals().text_color()),
                     LogEntry::Success(text) => (text, egui::Color32::from_rgb(0, 140, 60)),
+                    LogEntry::Warning(text) => (text, ui.visuals().warn_fg_color),
                     LogEntry::Error(text) => (text, ui.visuals().error_fg_color),
                 };
                 let text = egui::RichText::new(text).monospace().color(color);
@@ -248,19 +354,20 @@ mod tests {
     use pretty_assertions::assert_eq;
     use rstest::rstest;
 
+    use crate::gui::model::Exported;
     use crate::test_fixtures::write_sample_reports;
     use crate::test_utils::TempDir;
 
     use super::*;
 
-    type State = (Model, Option<Field>);
+    type State = (Model, Option<Request>);
 
     fn harness(model: Model) -> Harness<'static, State> {
         Harness::builder().with_size([820.0, 640.0]).build_ui_state(
             |ui, state: &mut State| {
                 state.0.poll();
-                if let Some(field) = show_form(ui, &mut state.0) {
-                    state.1 = Some(field);
+                if let Some(request) = show_form(ui, &mut state.0) {
+                    state.1 = Some(request);
                 }
             },
             (model, None),
@@ -333,7 +440,7 @@ mod tests {
         assert!(found, "no button {label}");
         harness.get_by_label(label).click();
         harness.run_steps(2);
-        assert_eq!(harness.state().1, Some(expected));
+        assert_eq!(harness.state().1, Some(Request::Select(expected)));
     }
 
     fn type_into(harness: &mut Harness<'static, State>, label: &str, text: &str) {
@@ -423,6 +530,8 @@ mod tests {
             "Zwischendatei erstellen",
             "Zwischendatei auswählen",
             "Berichte exportieren",
+            "Mittagstisch öffnen",
+            "Details öffnen",
         ]
         .map(|label| harness.get_by_label(label).rect().right());
         let margin = width - right_edges[0];
@@ -431,5 +540,105 @@ mod tests {
             right_edges.iter().all(|x| (x - right_edges[0]).abs() < 1.0),
             "{right_edges:?}"
         );
+    }
+
+    const OPEN_BUTTONS: [(&str, &str); 5] = [
+        ("Mittagstisch öffnen", "mittagstisch"),
+        ("Belegskontrolle öffnen", "belegskontrolle"),
+        ("Accounting öffnen", "accounting"),
+        ("Banana öffnen", "banana"),
+        ("Details öffnen", "details"),
+    ];
+
+    fn button_enabled(harness: &Harness<'static, State>, label: &str) -> Option<bool> {
+        let node = harness.query_by_label(label)?;
+        Some(!node.accesskit_node().is_disabled())
+    }
+
+    fn text_of(harness: &Harness<'static, State>, label: &str) -> Option<String> {
+        harness
+            .query_by_role_and_label(egui::accesskit::Role::TextInput, label)?
+            .value()
+    }
+
+    /// A directory containing all reports but `missing`, and a window offering all of them.
+    fn offering(missing: &str) -> (TempDir, Harness<'static, State>) {
+        let dir = TempDir::unique("gui_open");
+        let mut model = Model::for_month("202611".into());
+        let paths = OPEN_BUTTONS.map(|(_, report)| {
+            let path = dir.0.join(format!("{report}_202611_ts.xlsx"));
+            if report != missing {
+                std::fs::write(&path, "").expect("should write");
+            }
+            (report.to_string(), path)
+        });
+        let intermediate = dir.0.join("intermediate_202611_ts.xlsx");
+        std::fs::write(&intermediate, "").expect("should write");
+        model.intermediate = intermediate.display().to_string();
+        model.exported = Exported::Written(paths.into());
+        let harness = harness(model);
+        (dir, harness)
+    }
+
+    #[test]
+    fn each_report_can_be_opened() {
+        let (dir, mut harness) = offering("");
+        for (label, report) in OPEN_BUTTONS {
+            assert_eq!(button_enabled(&harness, label), Some(true), "{label}");
+            harness.get_by_label(label).click();
+            harness.run_steps(2);
+            let path = dir.0.join(format!("{report}_202611_ts.xlsx"));
+            assert_eq!(harness.state().1, Some(Request::Open(path)));
+        }
+        assert_eq!(
+            text_of(&harness, "Banana").as_deref(),
+            Some("banana_202611_ts.xlsx")
+        );
+    }
+
+    #[test]
+    fn the_intermediate_file_can_be_opened() {
+        let (dir, mut harness) = offering("");
+        let label = "Zwischendatei öffnen";
+        assert_eq!(button_enabled(&harness, label), Some(true));
+        harness.get_by_label(label).click();
+        harness.run_steps(2);
+        let path = dir.0.join("intermediate_202611_ts.xlsx");
+        assert_eq!(harness.state().1, Some(Request::Open(path)));
+        harness.state_mut().0.intermediate.clear();
+        harness.run_steps(2);
+        assert_eq!(button_enabled(&harness, label), Some(false));
+    }
+
+    #[test]
+    fn a_vanished_report_cannot_be_opened() {
+        let (_dir, harness) = offering("banana");
+        for (label, report) in OPEN_BUTTONS {
+            assert_eq!(
+                button_enabled(&harness, label),
+                Some(report != "banana"),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn without_an_export_no_report_can_be_opened() {
+        let harness = harness(Model::default());
+        for (label, _) in OPEN_BUTTONS {
+            assert_eq!(button_enabled(&harness, label), Some(false), "{label}");
+        }
+        assert_eq!(text_of(&harness, "Banana").as_deref(), Some(""));
+    }
+
+    #[test]
+    fn a_skipped_report_is_explained() {
+        let mut model = Model::default();
+        model.exported = Exported::Written(std::collections::BTreeMap::default());
+        let harness = harness(model);
+        let hint = harness
+            .query_by_role_and_label(egui::accesskit::Role::TextInput, "Banana")
+            .and_then(|node| node.accesskit_node().placeholder().map(ToString::to_string));
+        assert_eq!(hint.as_deref(), Some("nicht erstellt (keine Zeilen)"));
     }
 }
