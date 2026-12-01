@@ -147,6 +147,18 @@ pub fn validation_topic_owner(raw_df: &DataFrame, columns: &[Expr]) -> Result<()
     )?;
     topic_owner_constraint(
         raw_df,
+        TopicOwnerConstraintViolationError::ForeignOwnerOfMiTi,
+        has_other_owner(&Topic::MiTi, &[Owner::MiTi, Owner::LoLa]),
+        columns,
+    )?;
+    topic_owner_constraint(
+        raw_df,
+        TopicOwnerConstraintViolationError::ForeignOwnerOfCulture,
+        has_other_owner(&Topic::Culture, &[Owner::LoLa, Owner::PaidOut]),
+        columns,
+    )?;
+    topic_owner_constraint(
+        raw_df,
         TopicOwnerConstraintViolationError::LoLaWithOwner,
         col("Topic")
             .neq(lit(Topic::MiTi.to_string()))
@@ -157,9 +169,22 @@ pub fn validation_topic_owner(raw_df: &DataFrame, columns: &[Expr]) -> Result<()
     Ok(())
 }
 
+/// Matches the rows of `topic` with an owner that is not one of `owners`.
+fn has_other_owner(topic: &Topic, owners: &[Owner]) -> Expr {
+    let owners: Vec<String> = owners.iter().map(ToString::to_string).collect();
+    col("Topic").eq(lit(topic.to_string())).and(
+        col("Owner")
+            .fill_null(lit(""))
+            .is_in(lit(Series::from_iter(owners)).implode(false), false)
+            .not(),
+    )
+}
+
 enum TopicOwnerConstraintViolationError {
     OwnerlessMiTi(DataFrame),
     OwnerlessCulture(DataFrame),
+    ForeignOwnerOfMiTi(DataFrame),
+    ForeignOwnerOfCulture(DataFrame),
     LoLaWithOwner(DataFrame),
 }
 
@@ -171,6 +196,18 @@ impl Display for TopicOwnerConstraintViolationError {
             }
             TopicOwnerConstraintViolationError::OwnerlessCulture(df) => {
                 write!(f, "Row with topic 'Culture' must have an Owner! {df}")
+            }
+            TopicOwnerConstraintViolationError::ForeignOwnerOfMiTi(df) => {
+                write!(
+                    f,
+                    "Row with topic 'MiTi' must have Owner 'MiTi' or 'LoLa'! {df}"
+                )
+            }
+            TopicOwnerConstraintViolationError::ForeignOwnerOfCulture(df) => {
+                write!(
+                    f,
+                    "Row with topic 'Culture' must have Owner 'LoLa' or 'PaidOut'! {df}"
+                )
             }
             TopicOwnerConstraintViolationError::LoLaWithOwner(df) => {
                 write!(f, "Row with pure LoLa topic must not have an Owner! {df}")
@@ -240,6 +277,20 @@ mod tests {
         None,
         false,
         Some("Row with topic 'MiTi' must have an Owner!")
+    )]
+    // MiTi with an owner of another topic should fail
+    #[case(
+        Topic::MiTi,
+        Some("PaidOut"),
+        false,
+        Some("Row with topic 'MiTi' must have Owner 'MiTi' or 'LoLa'!")
+    )]
+    // Culture with an owner of another topic should fail
+    #[case(
+        Topic::Culture,
+        Some("MiTi"),
+        false,
+        Some("Row with topic 'Culture' must have Owner 'LoLa' or 'PaidOut'!")
     )]
     // Culture w/o owner should fail
     #[case(
