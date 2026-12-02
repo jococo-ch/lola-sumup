@@ -87,6 +87,7 @@ fn to_vec2(size: WindowSize) -> egui::Vec2 {
 
 const SELECT_BUTTON: egui::Vec2 = egui::vec2(96.0, 20.0);
 const OPEN_BUTTON: egui::Vec2 = egui::vec2(72.0, 20.0);
+const STALE_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The reports in the order shown, with their labels.
 const REPORTS: [(&str, &str); 5] = [
@@ -233,6 +234,9 @@ fn show_form(ui: &mut egui::Ui, model: &mut Model) -> Option<Request> {
     let mut requested = None;
     let mut command = None;
     let idle = !model.is_running();
+    model.drop_stale_exports();
+    // The intermediate file is edited in another program, so its changes do not repaint the window.
+    ui.ctx().request_repaint_after(STALE_CHECK_INTERVAL);
 
     ui.add_enabled_ui(idle, |ui| {
         path_row(ui, model, Field::WorkDir, &mut requested);
@@ -722,6 +726,20 @@ mod tests {
         harness.state_mut().0.intermediate.clear();
         harness.run_steps(2);
         assert_eq!(button_enabled(&harness, label), Some(false));
+    }
+
+    #[test]
+    fn reports_older_than_the_intermediate_file_are_no_longer_offered() {
+        let (dir, mut harness) = offering("");
+        assert_eq!(button_enabled(&harness, "Banana öffnen"), Some(true));
+        let intermediate = std::fs::File::options()
+            .append(true)
+            .open(dir.0.join("intermediate_202611_ts.xlsx"));
+        let later = std::time::SystemTime::now() + Duration::from_mins(1);
+        assert!(intermediate.and_then(|f| f.set_modified(later)).is_ok());
+        harness.run_steps(2);
+        assert_eq!(button_enabled(&harness, "Banana öffnen"), Some(false));
+        assert_eq!(text_of(&harness, "Banana").as_deref(), Some(""));
     }
 
     #[test]

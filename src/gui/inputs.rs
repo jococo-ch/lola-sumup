@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use chrono::NaiveDate;
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, Timelike};
 
 /// Finds the most recently modified sales report in `dir` covering days of `month` (`<yyyymm>`) only.
 pub fn newest_sales_report(dir: &Path, month: &str) -> Option<PathBuf> {
@@ -77,6 +77,29 @@ fn report_and_timestamp(path: &Path, month: &str) -> Option<(String, String)> {
         .replacen('_', "", 1);
     let is_timestamp = timestamp.len() == 14 && timestamp.bytes().all(|b| b.is_ascii_digit());
     (REPORTS.contains(&report) && is_timestamp).then(|| (report.to_string(), timestamp))
+}
+
+/// The local time an export was written: the timestamp in its name, else the time it was last modified.
+pub fn export_time(path: &Path) -> Option<NaiveDateTime> {
+    let name = path.file_stem()?.to_str()?;
+    let digits = |length: usize| {
+        let (rest, timestamp) = name.split_at_checked(name.len().checked_sub(length)?)?;
+        rest.ends_with('_').then(|| timestamp.replacen('_', "", 1))
+    };
+    let timestamp = [15, 14]
+        .into_iter()
+        .filter_map(digits)
+        .find(|digits| digits.len() == 14 && digits.bytes().all(|b| b.is_ascii_digit()));
+    match timestamp {
+        Some(timestamp) => NaiveDateTime::parse_from_str(&timestamp, "%Y%m%d%H%M%S").ok(),
+        None => modified_time(path),
+    }
+}
+
+/// The local time the file at `path` was last modified, to the second.
+pub fn modified_time(path: &Path) -> Option<NaiveDateTime> {
+    let modified: DateTime<Local> = path.metadata().ok()?.modified().ok()?.into();
+    modified.naive_local().with_nanosecond(0)
 }
 
 /// Finds the most recently modified file with the `extension` in `dir` whose name `matches`.
@@ -174,6 +197,26 @@ mod tests {
             newest_intermediate(&dir.0, "202611"),
             expected.map(|n| dir.0.join(n))
         );
+    }
+
+    #[rstest]
+    #[case::timestamp("banana_202611_20261201_215628.xlsx", Some("2026-12-01 21:56:28"))]
+    #[case::former_format("banana_202611_20261201215628.xlsx", Some("2026-12-01 21:56:28"))]
+    #[case::no_timestamp("banana_202611_mine.xlsx", None)]
+    #[case::incomplete_timestamp("banana_202611_1201_215628.xlsx", None)]
+    fn the_time_of_an_export_is_taken_from_its_name_else_from_the_file(
+        #[case] name: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let dir = TempDir::unique("inputs");
+        let path = dir.0.join(name);
+        File::create(&path).expect("should create the file");
+        let expected = expected.map_or_else(
+            || modified_time(&path),
+            |time| NaiveDateTime::parse_from_str(time, "%Y-%m-%d %H:%M:%S").ok(),
+        );
+        assert!(expected.is_some());
+        assert_eq!(export_time(&path), expected);
     }
 
     #[rstest]
