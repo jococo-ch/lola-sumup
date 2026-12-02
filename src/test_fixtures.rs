@@ -1479,6 +1479,74 @@ pub fn intermediate_df_13(
 }
 //end region
 
+//begin region
+// #377: A menu typed after the change of shift takes the items sold with it along to MiTi
+#[fixture]
+pub fn sales_report_df_14(
+    sample_date: NaiveDate,
+    sample_time_after_fallback_schichtwechsel: NaiveTime,
+) -> DataFrame {
+    let date = sample_date.format("%d.%m.%Y").to_string();
+    let time = sample_time_after_fallback_schichtwechsel
+        .format("%H:%M")
+        .to_string();
+    let d = format!("{date}, {time}");
+    let (menu, cafe) = ("TAAAZFC7HSH", "TAAAZFCAHD7");
+    df!(
+        "Datum" => &[d.clone(), d.clone(), d.clone(), d.clone(), d],
+        "Typ" => &["Verkauf", "Verkauf", "Verkauf", "Verkauf", "Verkauf"],
+        "Transaktionsnummer" => &[menu, menu, menu, menu, cafe],
+        "Zahlungsmethode" => &["Bar", "Bar", "Bar", "Bar", "Bar"],
+        "Menge" => &[1_i64, 1_i64, 1_i64, 1_i64, 1_i64],
+        "Beschreibung" => &["Cappuccino/ Schale", "Hauptgang Vegi Reduziert", "Vorspeise/Dessert Standard", "Recircle Tupper Depot", "Cappuccino/ Schale"],
+        "Kategorie" => &["Heissgetränke", "Mittagstisch", "Mittagstisch", "Diverses", "Heissgetränke"],
+        "Artikelnummer" => &["", "", "", "", ""],
+        "Währung" => &["CHF", "CHF", "CHF", "CHF", "CHF"],
+        "Preis vor Rabatt" => &[4.0, 11.0, 3.0, 10.0, 4.0],
+        "Rabatt" => &[Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0)],
+        "Preis (brutto)" => &[4.0, 11.0, 3.0, 10.0, 4.0],
+        "Preis (netto)" => &[Some(4.0), Some(11.0), Some(3.0), Some(10.0), Some(4.0)],
+        "Steuer" => &[Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0)],
+        "Steuersatz" => &["", "", "", "", ""],
+        "Konto" => &[Some("a@b.ch"), Some("a@b.ch"), Some("a@b.ch"), Some("a@b.ch"), Some("a@b.ch")],
+    )
+    .expect("valid dataframe sales report data frame 14")
+}
+
+#[fixture]
+pub fn transaction_report_df_14() -> DataFrame {
+    empty_transaction_report()
+}
+
+#[fixture]
+pub fn intermediate_df_14(
+    sample_date: NaiveDate,
+    sample_time_after_fallback_schichtwechsel: NaiveTime,
+) -> DataFrame {
+    let t = sample_time_after_fallback_schichtwechsel;
+    let (menu, cafe) = ("TAAAZFC7HSH", "TAAAZFCAHD7");
+    df!(
+        "Account" => &["a@b.ch", "a@b.ch", "a@b.ch", "a@b.ch", "a@b.ch"],
+        "Date" => &[sample_date, sample_date, sample_date, sample_date, sample_date],
+        "Time" => &[t, t, t, t, t],
+        "Type" => &["Sales", "Sales", "Sales", "Sales", "Sales"],
+        "Transaction ID" => &[menu, menu, menu, menu, cafe],
+        "Payment Method" => &["Cash", "Cash", "Cash", "Cash", "Cash"],
+        "Quantity" => &[1_i32, 1_i32, 1_i32, 1_i32, 1_i32],
+        "Description" => &["Cappuccino/ Schale", "Hauptgang Vegi Reduziert", "Vorspeise/Dessert Standard", "Recircle Tupper Depot", "Cappuccino/ Schale"],
+        "Currency" => &["CHF", "CHF", "CHF", "CHF", "CHF"],
+        "Price (Gross)" => &[4.0, 11.0, 3.0, 10.0, 4.0],
+        "Price (Net)" => &[4.0, 11.0, 3.0, 10.0, 4.0],
+        "Commission" => &[None::<i64>, None, None, None, None],
+        "Topic" => &["MiTi", "MiTi", "MiTi", "Packaging", "Cafe"],
+        "Owner" => &[Some("LoLa"), Some("MiTi"), Some("MiTi"), None, None],
+        "Purpose" => &["Consumption", "Consumption", "Consumption", "Consumption", "Consumption"],
+        "Comment" => &[AnyValue::Null, AnyValue::Null, AnyValue::Null, AnyValue::Null, AnyValue::Null],
+    )
+    .expect("valid intermediate dataframe 14")
+}
+//end region
+
 //region raw transaction report
 /// Raw transaction report as delivered by sumup as of November 2026, with one row per
 /// (`Referenz`, `Zeitstempel`, `Transaktionsart`, `Zahlungsmethode`, `Betrag`).
