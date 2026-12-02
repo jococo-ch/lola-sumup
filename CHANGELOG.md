@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7](https://github.com/jococo-ch/lola-sumup/compare/v0.5.6...v0.5.7) - 2026-12-02
+
+### Added
+
+- [#14] stop offering reports older than the intermediate file ([#617](https://github.com/jococo-ch/lola-sumup/pull/617))
+
+### Fixed
+
+- [#377] make items sold with a late menu MiTi ([#618](https://github.com/jococo-ch/lola-sumup/pull/618))
+
 ## [0.5.6](https://github.com/jococo-ch/lola-sumup/compare/v0.5.5...v0.5.6) - 2026-12-01
 
 ### Added
