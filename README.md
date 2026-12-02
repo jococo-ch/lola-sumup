@@ -104,6 +104,7 @@ The four columns that may be modified are:
 
 - `Topic`: The main topic of the transaction, one of
   - `MiTi`: Items sold by Mittagstisch. Automatically assigned if the transaction occurred before 14:15 (except on week-ends) - or before change of shift if typed as "SCHICHTWECHSEL". Also applies on Mondays up to 18:00.
+    Items of category "Mittagstisch" are `MiTi` at any time. The other items of a transaction containing such an item are `MiTi` as well where they would otherwise be `Cafe`, so that a menu typed after the change of shift takes the items sold with it along.
   - `Cafe`: Items sold by LoLa Café. Automatically assigned if the transaction occurred between 14:15 (or after SCHICHTWECHSEL) and 18:00 - except on Mondays -  or before 18:00 on week-ends).
   - `Verm`: Items sold by Renters of the rooms.
   - `SoFe`: Items sold in context of the summer party ("Sommer-Fest").
