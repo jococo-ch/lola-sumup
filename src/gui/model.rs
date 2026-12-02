@@ -9,7 +9,8 @@ use chrono::{Datelike, NaiveDate};
 
 use crate::export::export;
 use crate::gui::inputs::{
-    newest_export, newest_intermediate, newest_sales_report, newest_transaction_report,
+    export_time, modified_time, newest_export, newest_intermediate, newest_sales_report,
+    newest_transaction_report,
 };
 use crate::gui::month;
 use crate::gui::settings::{self, LastExport, Selection, Settings};
@@ -317,6 +318,24 @@ impl Model {
                 .map(|(name, path)| (name.clone(), PathBuf::from(path)));
             let paths = paths.filter(|(_, path)| path.is_file()).collect();
             self.exported = Exported::Restored(paths);
+        }
+    }
+
+    /// Drops the reports offered if the intermediate file has been changed after they were exported.
+    pub fn drop_stale_exports(&mut self) {
+        let (Exported::Restored(paths) | Exported::Written(paths)) = &self.exported else {
+            return;
+        };
+        let Some(changed) = modified_time(Path::new(self.intermediate.trim())) else {
+            return;
+        };
+        if paths
+            .values()
+            .filter_map(|p| export_time(p))
+            .any(|t| t < changed)
+        {
+            self.drop_exported();
+            self.save_settings();
         }
     }
 
@@ -1319,6 +1338,24 @@ mod tests {
             ["banana_202611_mine.xlsx"]
         );
         assert_eq!(exports(&reopened(&settings, "202612")), run_of("202612"));
+    }
+
+    fn touch(path: &Path, offset: Duration) {
+        let file = std::fs::File::options().append(true).open(path);
+        let time = std::time::SystemTime::now() + offset;
+        assert!(file.and_then(|f| f.set_modified(time)).is_ok());
+    }
+
+    #[test]
+    fn an_intermediate_file_changed_after_the_export_drops_its_reports() {
+        let (_dir, settings, mut model) = exported();
+        model.drop_stale_exports();
+        assert_eq!(offered(&model), REPORTS);
+        touch(Path::new(&model.intermediate), Duration::from_mins(1));
+        model.drop_stale_exports();
+        assert!(offered(&model).is_empty());
+        assert!(!model.exported.is_skipped("banana"));
+        assert!(offered(&reopened(&settings, "202611")).is_empty());
     }
 
     #[rstest]

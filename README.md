@@ -210,6 +210,11 @@ or the `Arbeitsordner` drops them. A report without any rows is not written.
 If no export of the month is stored, the reports of the newest one in the `Arbeitsordner` are offered. The exports are told apart by the
 timestamp in the file names (`<report>_202611_20261201_215628.xlsx`), so reports of different exports are never mixed.
 
+Reports are not offered once the intermediate file has been modified after they were exported, as they no longer reflect it.
+The modification time of the intermediate file is compared with the timestamp in the report's file name, or the report's own modification time
+if its name has none. The window checks this at the start and every second while it is open, so editing the intermediate file in
+LibreOffice or Excel, or creating a new one, empties the reports, and the settings forget them.
+
 If the intermediate file belongs to another month than the one selected, the window points it out, and exporting warns about it.
 The export uses the month of the intermediate file.
 
