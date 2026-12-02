@@ -575,6 +575,7 @@ fn combine_input_dfs(sr_df: &DataFrame, txr_df: &DataFrame) -> Result<DataFrame,
         .with_column(infer_payment_method().alias("Payment Method"))
         .with_column(infer_type().alias("Type"))
         .with_column(infer_topic(&time_format).alias("Topic"))
+        .with_column(join_late_menu()?.alias("Topic"))
         .select([
             col("Konto").alias("Account"),
             col("Date"),
@@ -663,6 +664,20 @@ fn infer_topic(time_options: &StrptimeOptions) -> Expr {
         )
         .then(lit(Topic::Cafe.to_string()))
         .otherwise(lit(Topic::Culture.to_string()))
+}
+
+/// Turns `Cafe` into `MiTi` for the items of a transaction containing an item of category "Mittagstisch",
+/// as such a menu may be typed after the change of shift together with the items sold with it.
+fn join_late_menu() -> PolarsResult<Expr> {
+    let has_menu = col("Kategorie")
+        .eq(lit("Mittagstisch"))
+        .any(true)
+        .over([col("Transaktionsnummer")])?;
+    Ok(
+        when(col("Topic").eq(lit(Topic::Cafe.to_string())).and(has_menu))
+            .then(lit(Topic::MiTi.to_string()))
+            .otherwise(col("Topic")),
+    )
 }
 
 /// Infers the `Owner` from `Topic` and `Category` and `Beschreibung`:
@@ -825,12 +840,13 @@ mod tests {
 
     use crate::test_fixtures::{
         intermediate_df_01, intermediate_df_07, intermediate_df_09, intermediate_df_11,
-        intermediate_df_12, intermediate_df_13, raw_transaction_report, sales_report_df_01,
-        sales_report_df_02, sales_report_df_07, sales_report_df_09, sales_report_df_09legacy,
-        sales_report_df_10, sales_report_df_11, sales_report_df_12, sales_report_df_13,
-        transaction_report_df_01, transaction_report_df_02, transaction_report_df_07,
-        transaction_report_df_09, transaction_report_df_10, transaction_report_df_11,
-        transaction_report_df_12, transaction_report_df_13,
+        intermediate_df_12, intermediate_df_13, intermediate_df_14, raw_transaction_report,
+        sales_report_df_01, sales_report_df_02, sales_report_df_07, sales_report_df_09,
+        sales_report_df_09legacy, sales_report_df_10, sales_report_df_11, sales_report_df_12,
+        sales_report_df_13, sales_report_df_14, transaction_report_df_01, transaction_report_df_02,
+        transaction_report_df_07, transaction_report_df_09, transaction_report_df_10,
+        transaction_report_df_11, transaction_report_df_12, transaction_report_df_13,
+        transaction_report_df_14,
     };
     use crate::test_utils::assert_dataframe;
 
@@ -975,6 +991,18 @@ mod tests {
         let out = combine_input_dfs(&sales_report_df_13, &transaction_report_df_13)
             .expect("should be able to combine input dfs");
         assert_dataframe(&out, &intermediate_df_13);
+    }
+
+    /// Bug 377: Items sold together with a menu typed after the change of shift stay with the menu.
+    #[rstest]
+    fn test_items_sold_with_a_late_menu_are_miti(
+        sales_report_df_14: DataFrame,
+        transaction_report_df_14: DataFrame,
+        intermediate_df_14: DataFrame,
+    ) {
+        let out = combine_input_dfs(&sales_report_df_14, &transaction_report_df_14)
+            .expect("should be able to combine input dfs");
+        assert_dataframe(&out, &intermediate_df_14);
     }
 
     #[rstest]
