@@ -2587,7 +2587,7 @@ dependencies = [
  "pretty_assertions",
  "rfd",
  "rstest",
- "rust_xlsxwriter",
+ "rust_xlsxwriter 0.105.0",
  "serde",
  "strum",
  "strum_macros",
@@ -4110,7 +4110,7 @@ dependencies = [
  "chrono",
  "polars",
  "polars-arrow",
- "rust_xlsxwriter",
+ "rust_xlsxwriter 0.98.2",
 ]
 
 [[package]]
@@ -4673,6 +4673,16 @@ dependencies = [
  "polars",
  "ssfmt",
  "zip 8.6.0",
+]
+
+[[package]]
+name = "rust_xlsxwriter"
+version = "0.105.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eedbb371a442ed16337a70bcbe143a1a4a2ecea6b0339dd0a62aa763a10604a"
+dependencies = [
+ "polars",
+ "zip 9.4.0",
 ]
 
 [[package]]
