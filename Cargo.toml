@@ -21,7 +21,7 @@ eframe = { version = "0.38", default-features = false, features = ["default_font
 rfd = "0.18"
 pollster = "1"
 toml = "1"
-dirs = "6"
+dirs = "7"
 open = "5"
 
 [dependencies.polars]
