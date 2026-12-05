@@ -110,8 +110,8 @@ fn validate_acc_constraint_20121(df_acc: &DataFrame) -> Result<(), Box<dyn Error
     validate_constraint(df_acc, net_expr, "20121")?
 }
 
-/// validates the transitory account 20051 nets to 0 and
-/// calculates the correction posting necessary to net account 20051 to 0
+/// validates the transitory account 20051 nets to 0 on every day and
+/// calculates the correction posting that nets the monthly total of account 20051 to 0
 fn validate_acc_constraint_and_calculate_correction_20051(
     df_acc: &DataFrame,
     month: &str,
@@ -120,7 +120,12 @@ fn validate_acc_constraint_and_calculate_correction_20051(
         - col(Posting::DEBT_TO_MITI.alias)
         - col(Posting::INCOME_LOLA_MITI.alias)
         + col(Posting::SPONSORED_REDUCTIONS.alias);
-    let _ = validate_constraint(df_acc, net_expr.clone(), "20051")?;
+    let df_days = df_acc
+        .clone()
+        .lazy()
+        .filter(col("Date").is_not_null())
+        .collect()?;
+    validate_constraint(&df_days, net_expr.clone(), "20051")??;
     calculate_correction_20051(df_acc, &net_expr, month)
 }
 
@@ -863,6 +868,11 @@ mod tests {
         )?;
         match validate_acc_constraint_and_calculate_correction_postings(&df, month) {
             Ok(corr_df) => {
+                assert!(
+                    delta.is_none(),
+                    "Would not have expected delta {} on {date}.",
+                    delta.unwrap()
+                );
                 assert_eq!(corr_df.shape().0, 0);
             }
             Err(e) => match delta {
@@ -876,6 +886,78 @@ mod tests {
             },
         }
 
+        Ok(())
+    }
+
+    fn df_acc_with_20051_residuals(days: &[f64]) -> PolarsResult<DataFrame> {
+        let mut dates: Vec<Option<NaiveDate>> = (1..=days.len())
+            .map(|d| NaiveDate::from_ymd_opt(2023, 4, u32::try_from(d).ok()?))
+            .collect();
+        dates.push(None);
+        let mut residuals = days.to_vec();
+        residuals.push(days.iter().sum());
+        let n = residuals.len();
+        let zeros = vec![0.0; n];
+        let income_lola_miti = vec![10.0; n];
+        let net_card_miti: Vec<f64> = residuals.iter().map(|r| 10.0 + r).collect();
+        let mut df = df!("Date" => &dates)?;
+        for column in [
+            "10000/20121",
+            "10920/20121",
+            "20121/10000",
+            "10920/23050",
+            "10920/30200",
+            "10920/30700",
+            "10920/30810",
+            "10920/31000",
+            "10920/32000",
+            "10920/46000",
+            "10920/10910",
+            "68450/10920",
+            "59991/20051",
+            "20051/10930",
+        ] {
+            df.with_column(Column::new(column.into(), &zeros))?;
+        }
+        df.with_column(Column::new("10920/20051".into(), &net_card_miti))?;
+        df.with_column(Column::new("Payment SumUp".into(), &net_card_miti))?;
+        df.with_column(Column::new("20051/30500".into(), &income_lola_miti))?;
+        Ok(df)
+    }
+
+    #[test]
+    fn test_correction_20051_for_residual_of_valid_days() -> Result<(), Box<dyn Error>> {
+        let df = df_acc_with_20051_residuals(&[0.01; 6])?;
+
+        let correction = validate_acc_constraint_and_calculate_correction_postings(&df, "202304")?;
+
+        let expected = df!(
+            "Datum" => &[NaiveDate::from_ymd_opt(2023, 4, 30)],
+            "Beschreibung" => &["SU Rundungskorrektur 20051"],
+            "KtSoll" => &["20051"],
+            "KtHaben" => &["68450"],
+            "Betrag CHF" => &[0.06],
+        )?;
+        assert_dataframe(
+            &correction.select(["Datum", "Beschreibung", "KtSoll", "KtHaben", "Betrag CHF"])?,
+            &expected,
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_violating_day_20051_stops_export_instead_of_correction() -> PolarsResult<()> {
+        let df = df_acc_with_20051_residuals(&[0.01, 0.06])?;
+
+        let result = validate_acc_constraint_and_calculate_correction_postings(&df, "202304");
+
+        assert_eq!(
+            result.map_err(|e| e.to_string()).err(),
+            Some(
+                "Constraint violation for accounting export on 2023-04-02: net value of account 20051 is 0.06 instead of 0.0"
+                    .to_string()
+            )
+        );
         Ok(())
     }
 }
