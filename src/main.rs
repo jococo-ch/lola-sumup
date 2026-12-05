@@ -10,6 +10,7 @@ use clap::{Parser, Subcommand};
 use crate::export::export;
 use crate::prepare::prepare;
 
+mod excel;
 mod export;
 mod gui;
 mod prepare;
