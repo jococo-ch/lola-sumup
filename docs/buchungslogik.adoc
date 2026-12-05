@@ -257,6 +257,7 @@ Das sind die Menüs 52.00, das Trinkgeld 1.00 abzüglich Kommission 0.32, die Re
 
 Die Beträge werden pro Tag auf Rappen gerundet, die Aufteilung 80/20 ebenfalls.
 Dadurch kann `20051` im Monatstotal um wenige Rappen von 0 abweichen.
+Ein Saldo über 0.05 an einem einzelnen Tag ist dagegen kein Rundungsfehler, der Export bricht dann ab, siehe xref:reports/accounting.adoc#transitory-accounts[Prüfung der Durchlaufkonten].
 Der xref:reports/banana.adoc#rundungskorrektur[Export Banana] gleicht diese Differenz auf den letzten Tag des Monats mit `68450` aus, Text "SU Rundungskorrektur 20051":
 
 * `20051/68450`, wenn im Haben von `20051` mehr steht als im Soll
