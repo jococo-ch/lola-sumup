@@ -40,6 +40,7 @@ README and code must always describe the same program.
 |---|---|
 | `src/main.rs` | clap CLI, month validation, deriving the month from file names |
 | `src/prepare.rs` | CSV import, merge of sales and transaction report, Topic/Owner/Purpose heuristics, the domain enums |
+| `src/excel.rs` | Writes a dataframe to an Excel worksheet: table, number formats, autofit, frozen panes |
 | `src/export.rs` | Reads the intermediate xlsx, validates, aggregates, writes all exports |
 | `src/export/constraint.rs` | Validation of the redacted columns |
 | `src/export/export_details.rs` | Per-day aggregation every other export derives from |

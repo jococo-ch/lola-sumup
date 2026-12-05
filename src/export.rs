@@ -1,12 +1,12 @@
 use calamine::{Data, Reader, Xlsx, open_workbook};
 use chrono::NaiveDate;
 use polars::prelude::*;
-use polars_excel_writer::PolarsExcelWriter;
 use rust_xlsxwriter::Workbook;
 use std::collections::HashSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
+use crate::excel::write_dataframe;
 use crate::export::constraint::{
     validate_owners, validate_payment_methods, validate_purposes, validate_topics,
     validation_topic_owner,
@@ -408,10 +408,6 @@ fn write_to_file(
     output: &Output,
     log: &mut dyn FnMut(String),
 ) -> Result<Option<PathBuf>, Box<dyn Error>> {
-    // work around https://github.com/jmcnamara/polars_excel_writer/issues/26
-    let mut trx_df = trx_df.clone();
-    trx_df.rechunk_mut();
-
     let sheets = [
         (prefix, main_df.height()),
         ("transaktionen", trx_df.height()),
@@ -424,23 +420,12 @@ fn write_to_file(
     let path = output
         .dir
         .join(path_with_prefix(prefix, output.month, output.ts));
-    let mut excel_writer = PolarsExcelWriter::new();
-
-    excel_writer.set_autofit(true);
-
-    excel_writer.set_column_format("Date", "dd.mm.YYYY");
-    excel_writer.set_dtype_float_format("#,##0.00");
-
     let mut workbook = Workbook::new();
     let worksheet = workbook.add_worksheet().set_name(prefix)?;
-    excel_writer.set_freeze_panes(1, 1);
-
-    excel_writer.write_dataframe_to_worksheet(main_df, worksheet, 0, 0)?;
+    write_dataframe(main_df, worksheet, 1, 1)?;
 
     let worksheet = workbook.add_worksheet().set_name("transaktionen")?;
-    excel_writer.set_freeze_panes(1, 3);
-    excel_writer.write_dataframe_to_worksheet(&trx_df, worksheet, 0, 0)?;
-    excel_writer.set_column_format("Time", "HH:MM:SS");
+    write_dataframe(trx_df, worksheet, 1, 3)?;
 
     workbook.save(&path)?;
 
