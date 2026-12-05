@@ -1,0 +1,54 @@
+= lola-sumup Dokumentation
+
+`lola-sumup` wird im Monatsabschluss des Quartiertreffpunkts LoLa in Basel eingesetzt.
+
+Der Ablauf besteht aus zwei Schritten, die als Befehle auf der Kommandozeile und in einem Fenster zur Verfügung stehen: `prepare` und `export`.
+
+Der Schritt `prepare` liest die beiden SumUp-Berichte eines Monats ein und erstellt daraus eine Zwischendatei.
+Diese Excel-Datei vereint die Daten beider Berichte und ergänzt sie um die Spalten `Topic`, `Owner` und `Purpose`.
+Die Spalten werden mit einfachen Regeln vorbelegt, die nicht immer richtig liegen. Sie können deshalb von Hand korrigiert werden.
+
+Der Schritt `export` liest die (allenfalls korrigierte) Zwischendatei und erzeugt daraus fünf Exporte
+für verschiedene Zwecke im Monatsabschluss des LoLa.
+
+Hinweis: Früher gab es einen dritten Befehl `close`. Er wurde in ein eigenes Repository verschoben:
+https://github.com/jococo-ch/lola.git
+
+== Dokumente
+
+* xref:buchungslogik.adoc[Buchungslogik]: die Geschäftsfälle als Buchungssätze und T-Konten
+* xref:versions.adoc[Versionen und SumUp-Berichtsformate]
+* xref:prepare.adoc[Schritt 1: Vorbereiten (`prepare`)]
+* xref:export.adoc[Schritt 2: Exportieren (`export`)]
+* xref:window.adoc[Das Fenster]
+* Exporte
+** xref:reports/mittagstisch.adoc[Mittagstisch]
+** xref:reports/belegskontrolle.adoc[Belegskontrolle]
+** xref:reports/accounting.adoc[Accounting]
+** xref:reports/banana.adoc[Banana]
+** xref:reports/details.adoc[Details]
+* xref:development.adoc[Development] (English, for developers)
+
+[#cli]
+== Kommandozeile
+
+Ohne Argumente öffnet `lola-sumup` xref:window.adoc[ein Fenster] mit beiden Schritten. `lola-sumup --help` zeigt die Hilfe.
+
+Auf der Kommandozeile gibt es zwei Befehle:
+
+----
+A cli program to create LoLa specific exports from monthly SumUp reports
+
+Usage: lola-sumup [COMMAND]
+
+Commands:
+  prepare  Prepares an enriched intermediate file from the original `SumUp` sales report CSV and transaction report CSV
+  export   Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Without a command, a window is opened to run both steps.
+----

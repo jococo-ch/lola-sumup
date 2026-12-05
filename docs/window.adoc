@@ -1,0 +1,50 @@
+= Das Fenster
+
+Ohne Argumente öffnet `lola-sumup` ein Fenster mit beiden Schritten. Es läuft unter Linux und macOS.
+
+* `Arbeitsordner`: Der Ordner, in dem die Berichte erwartet und alle Dateien geschrieben werden. Der zuletzt gewählte wird beim nächsten Start wiederhergestellt, wenn es ihn noch gibt.
+* `1. Vorbereiten`: Der Schritt `prepare`. Als Monat ist der Vormonat vorgewählt. Wählbar sind die Monate von Januar 2023 bis zum aktuellen. Beide Berichte werden aus dem `Arbeitsordner` vorbelegt, siehe unten.
+* `2. Exportieren`: Der Schritt `export`. Die Zwischendatei wird vorbelegt, sobald sie erstellt wurde, oder aus dem `Arbeitsordner`, siehe unten. Der Monat ergibt sich aus ihrem Dateinamen.
+* `Öffnen`: Öffnet die Zwischendatei oder einen Bericht mit dem Standardprogramm des Betriebssystems. Nur verfügbar, wenn die Datei existiert.
+
+Meldungen, Warnungen und Fehler erscheinen im unteren Teil des Fensters. Wird das Fenster geschlossen, während ein Schritt läuft,
+wird dieser zuerst noch beendet.
+
+Beide Berichte und die Zwischendatei werden beim Start und bei jedem Wechsel des Monats oder des `Arbeitsordners` gesucht. Unterordner werden nicht durchsucht.
+Von den Dateien, die nur Tage des gewählten Monats abdecken, wird die zuletzt geänderte genommen, unabhängig davon, was auf den hier gezeigten Teil folgt
+(Gross- und Kleinschreibung spielt keine Rolle). Gibt es keine, bleibt das Feld leer.
+
+* Verkaufsbericht: `Verkaufsbericht-2026-11-01_2026-11-30*.csv`
+* Transaktionsbericht: `20261101-20261130-*transactions-report*.csv`
+* Zwischendatei: `intermediate_202611*.xlsx` (Gross- und Kleinschreibung spielt eine Rolle)
+
+Sobald ein Bericht gewählt oder eingetippt wurde, werden beide Berichte zusammen mit dem Monat in den Einstellungen gespeichert.
+Beim nächsten Start werden sie wiederhergestellt, ausser der vorgewählte Monat ist ein anderer. Ein Wechsel des Monats oder des `Arbeitsordners`
+verwirft sie und sucht die Berichte neu. Ein gespeicherter Bericht, den es nicht mehr gibt, wird ebenfalls neu gesucht.
+
+Die Exporte des letzten Exports werden zusammen mit dem Monat in den Einstellungen gespeichert und beim nächsten Start wieder angeboten,
+soweit es sie noch gibt und der vorgewählte Monat derselbe ist. Ein weiterer Export oder ein Wechsel des Monats
+oder des `Arbeitsordners` verwirft sie. Ein Export ohne Zeilen wird nicht geschrieben.
+
+Ist kein Export des Monats gespeichert, werden die Exporte des neusten Exports im `Arbeitsordner` angeboten. Die Exporte werden am
+Zeitstempel im Dateinamen unterschieden (`<report>_202611_20261201_215628.xlsx`), so dass Exporte verschiedener Durchläufe nie vermischt werden.
+
+Exporte werden nicht mehr angeboten, sobald die Zwischendatei nach dem Export geändert wurde, da sie diese nicht mehr wiedergeben.
+Verglichen wird der Änderungszeitpunkt der Zwischendatei mit dem Zeitstempel im Dateinamen des Exports, oder mit dessen Änderungszeitpunkt,
+wenn der Name keinen hat. Das Fenster prüft dies beim Start und jede Sekunde, solange es offen ist. Wird die Zwischendatei
+in LibreOffice oder Excel bearbeitet oder eine neue erstellt, verschwinden die Exporte, und die Einstellungen vergessen sie.
+
+Gehört die Zwischendatei zu einem anderen Monat als dem gewählten, weist das Fenster darauf hin, und der Export warnt.
+Der Export verwendet den Monat der Zwischendatei.
+
+Der Export warnt, wenn die Zwischendatei in LibreOffice oder Excel offen zu sein scheint, da nicht gespeicherte Änderungen im Export fehlen.
+Die Warnung beruht auf den Sperrdateien dieser Programme, die nach einem Absturz liegen bleiben können.
+
+Unter macOS sollte die Zwischendatei nicht in Numbers bearbeitet werden: Numbers speichert xlsx-Dateien nicht direkt, sondern braucht einen Export als Excel-Datei.
+
+Die Grösse des Fensters wird in den Einstellungen gespeichert, sobald es in der Grösse verändert wurde, ausser es ist maximiert oder im Vollbildmodus.
+
+Die Einstellungen liegen in `lola-sumup/settings.toml` im Konfigurationsordner des Benutzers:
+`$XDG_CONFIG_HOME` oder `~/.config` unter Linux, `~/Library/Application Support` unter macOS.
+
+Unter Linux brauchen die Dateidialoge ein XDG Desktop Portal oder `zenity`. Ohne beides können die Pfade eingetippt werden.

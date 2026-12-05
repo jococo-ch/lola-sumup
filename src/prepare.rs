@@ -117,7 +117,7 @@ fn process_input(
     combine_input_dfs(&sr_df, &txr_df)
 }
 
-/// Normalizes the raw transaction report: see README, section "Expected input files".
+/// Normalizes the raw transaction report: see `docs/prepare.adoc`, section "Expected input files".
 fn normalize_transaction_report(raw_txr_df: &DataFrame) -> PolarsResult<DataFrame> {
     let timestamp_format = "%Y-%m-%d %H:%M:%S";
     let local_timezone = TimeZone::opt_try_new(Some("Europe/Zurich"))?

@@ -1,0 +1,16 @@
+= Export Belegskontrolle
+
+Mit dem Export Belegskontrolle lässt sich der aktuelle Stand der Zwischendatei rasch
+mit den gesammelten Tagesbelegen abgleichen. So fallen die Tage auf, die genauer angeschaut
+werden müssen, z. B. um die Zwischendatei zu korrigieren.
+
+Die Spalten der Datei (in eckigen Klammern die Spalte aus dem xref:details.adoc[Export Details]):
+
+* `Datum`: [`Date`]
+* `Cafe Cash`: Einnahmen Café bar [`Cafe_Cash`]
+* `Cafe Card`: Einnahmen Café Karte [`Cafe_Card`]
+* `Cafe Tips`: Trinkgeld Café [`Cafe_Tips`]
+* `Culture Cash`: Einnahmen Kultur bar [`Culture_Cash`]
+* `Culture Card`: Einnahmen Kultur Karte [`Culture_Card`]
+* `Culture Tips`: Trinkgeld Kultur [`Culture_Tips`]
+* `PaidOut`: Total an Kooperationspartner auszuzahlen [`Culture (PaidOut) Total`]

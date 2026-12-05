@@ -1,0 +1,34 @@
+= Export Mittagstisch
+
+Der Export Mittagstisch liefert dem Mittagstisch-Team die finanziellen Angaben, die es braucht.
+
+Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:details.adoc[Export Details]):
+
+* Allgemein
+** `Datum`: [`Date`]
+* Anzahl Menüs
+** `Hauptgang`: Anzahl reguläre Menüs pro Tag [`MealCount_Regular`]
+** `Reduziert`: Anzahl reduzierte Menüs und Menüs für Praktikant:innen pro Tag [`MealCount_Reduced` + `MealCount_Praktikum`]
+** `Kind`: Anzahl Kindermenüs pro Tag [`MealCount_Children`]
+* Einnahmen nach Owner (MiTi oder LoLa):
+** `Küche`: Bruttoeinnahmen aus Menüs [`Gross MiTi (MiTi)`]
+** `Total Bar`: Bruttoeinnahmen aus dem Verkauf von LoLa-Artikeln (Bar) [`Gross MiTi (LoLa)`]
+** `Anteil LoLa`: Anteil LoLa an den Bruttoeinnahmen aus LoLa-Artikeln, die der Mittagstisch verkauft
+** `Anteil MiTi`: Anteil Mittagstisch an den Bruttoeinnahmen aus LoLa-Artikeln
+* Bruttototale nach Zahlungsart, Einnahmen und Trinkgeld getrennt:
+** `Einnahmen barz.`: Einnahmen und Trinkgeld bar [`MiTi_Cash` + `MiTi_Tips_Cash`]
+** `davon TG barz.`: Trinkgeld bar [`MiTi_Tips_Cash`]
+** `Einnahmen Karte`: Einnahmen und Trinkgeld mit Karte [`MiTi_Card` + `MiTi_Tips_Card`]
+** `davon TG Karte`: Trinkgeld mit Karte [`MiTi_Tips_Card`]
+** `Total Einnahmen (oT)`: Total Einnahmen bar und Karte, ohne Trinkgeld [`MiTi Total`]
+* Nettototale:
+** `Kommission Bar`: Kommission auf den LoLa-Artikeln [`LoLa_Commission_MiTi`]
+** `Netto Bar`: Nettoeinnahmen aus dem Verkauf von LoLa-Artikeln [`Total Bar` - `Kommission Bar`]
+** `Karte MiTi`: Bruttoeinnahmen aus Menüs mit Karte, ohne Trinkgeld [`Gross MiTi (MiTi) Card`]
+** `Kommission MiTi`: Kommission auf `Gross Card MiTi`, inklusive Kommission auf Trinkgeld [`MiTi_Commission`]
+** `Netto Karte MiTi`: Nettoeinnahmen aus Menüs mit Karte [`Net MiTi (MiTi) Card`]
+* Abrechnung mit dem LoLa
+** `Net Total Karte`: Nettozahlungen mit Karte für den Mittagstisch (Menüs, Trinkgeld, LoLa-Artikel) [`Net Payment SumUp MiTi`]
+** `Verkauf LoLa (80%)`: 80 % der Nettoeinnahmen aus LoLa-Artikeln [-`Net MiTi (LoLA) - Share LoLa`]
+** `Gesponsort`: Vom LoLa gesponserte Reduktionen (2.00 pro reduziertem Menü und Menü für Praktikant:innen) [`Sponsored Reductions`]
+** `Überweisung`: Betrag, den das LoLa dem Mittagstisch überweist [`Debt to MiTi`]

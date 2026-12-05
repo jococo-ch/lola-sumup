@@ -1,0 +1,28 @@
+= Schritt 2: Exportieren (`export`)
+
+Der Befehl `lola-sumup export`:
+
+----
+Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
+
+Usage: lola-sumup export [OPTIONS] <INTERMEDIATE_FILE>
+
+Arguments:
+  <INTERMEDIATE_FILE>  the intermediate file to process
+
+Options:
+  -o, --output-dir <OUTPUT_DIR>  the directory to write to, defaults to the current directory
+  -h, --help                     Print help
+  -V, --version                  Print version
+----
+
+Er erzeugt fünf Exporte im Excel-Format, mit Monat und Zeitpunkt der Ausführung im Dateinamen:
+
+* `accounting_202604_20260503142503.xlsx` (xref:reports/accounting.adoc[Beschreibung])
+* `banana_202604_20260503142503.xlsx` (xref:reports/banana.adoc[Beschreibung])
+* `belegskontrolle_202604_20260503142503.xlsx` (xref:reports/belegskontrolle.adoc[Beschreibung])
+* `mittagstisch_202604_20260503142503.xlsx` (xref:reports/mittagstisch.adoc[Beschreibung])
+* `details_202604_20260503142503.xlsx` (xref:reports/details.adoc[Beschreibung])
+
+Jeder Export enthält ein Arbeitsblatt mit dem Export selbst und ein zweites Blatt "transaktionen"
+mit den zugrundeliegenden Transaktionen aus der Zwischendatei.

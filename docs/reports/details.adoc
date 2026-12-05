@@ -1,0 +1,96 @@
+= Export Details
+
+Der Export Details enthält alle ursprünglichen und abgeleiteten Spalten, aus denen die anderen Exporte gebildet werden, oder die einen genaueren Einblick geben.
+Mit den ersten Spalten lassen sich die SumUp-Daten mit den Schichtberichten des Tages abgleichen.
+Er hilft auch bei der Fehlersuche, da er weitere Hilfsspalten der Berechnungen zeigt.
+
+"Brutto" bezeichnet in diesem Export den Betrag vor Abzug der Kartenkommission.
+
+Die Spalten der Datei (in eckigen Klammern die Formel):
+
+* Allgemein:
+** `Date`: Kalenderdatum
+* Zusammenfassung
+** `SU Cash`: Total Einnahmen bar [`SumUp Cash`] oder [`Gross Cash` + `Tips_Cash`]
+** `SU Card`: Total Bruttoeinnahmen Karte [`SumUp Card`] oder [`Gross Card` + `Tips_Card`]
+** `SU Total`: [`SumUp Total`] oder [`Gross Total` + `Tips Total`] oder [`SumUp Cash` + `SumUp Card`]
+** `SU Tips`: [`Tips Total`] oder [`Tips_Cash` + `Tips_Card`]
+* Bruttowerte der Konsumation nach Topic (ohne Abzug der Kommission, ohne Trinkgeld), nach Zahlungsart getrennt
+** `MiTi_Cash`: Bruttoeinnahmen Mittagstisch bar (inklusive LoLa-Getränke)
+** `MiTi_Card`: Bruttoeinnahmen Mittagstisch Karte (inklusive LoLa-Getränke)
+** `MiTi Total`: Total Bruttoeinnahmen Mittagstisch (inklusive LoLa-Getränke) [`MiTi_Cash` + `MiTi_Card`], auch [`Gross MiTi (MiTi)` + `Gross MiTi (LoLa)`]
+** `Cafe_Cash`: Bruttoeinnahmen Café bar
+** `Cafe_Card`: Bruttoeinnahmen Café Karte
+** `Cafe Total`: Total Bruttoeinnahmen Café [`Cafe_Cash` + `Cafe_Card`]
+** `Culture_Cash`: Bruttoeinnahmen Kultur bar (LoLa und PaidOut)
+** `Culture_Card`: Bruttoeinnahmen Kultur Karte (LoLa und PaidOut)
+** `Culture Total`: Total Bruttoeinnahmen Kultur [`Culture_Cash` + `Culture_Card`]
+** `Culture (LoLa) Cash`: Bruttoeinnahmen Kultur LoLa-Artikel bar
+** `Culture (LoLa) Card`: Bruttoeinnahmen Kultur LoLa-Artikel Karte
+** `Culture (LoLa) Total`: Bruttoeinnahmen Kultur LoLa-Artikel [`Culture (LoLa) Cash` + `Culture (LoLa) Card`]
+** `Culture (PaidOut) Cash`: Bruttoeinnahmen Kultur PaidOut (für Kooperationspartner) bar
+** `Culture (PaidOut) Card`: Bruttoeinnahmen Kultur PaidOut (für Kooperationspartner) Karte
+** `Culture (PaidOut) Total`: Bruttoeinnahmen Kultur PaidOut (für Kooperationspartner) [`Culture (PaidOut) Cash` + `Culture (PaidOut) Card`]
+** `Verm_Cash`: Bruttoeinnahmen Vermietung bar
+** `Verm_Card`: Bruttoeinnahmen Vermietung Karte
+** `Verm Total`: Total Bruttoeinnahmen Vermietung [`Verm_Cash` + `Verm_Card`]
+** `Packaging_Cash`: Bruttoeinnahmen Mehrweggeschirr bar
+** `Packaging_Card`: Bruttoeinnahmen Mehrweggeschirr Karte
+** `Packaging Total`: Total Bruttoeinnahmen Mehrweggeschirr [`Packaging_Cash` + `Packaging_Card`]
+** `Deposit_Cash`: Bruttoeinnahmen Schlüsseldepot bar
+** `Deposit_Card`: Bruttoeinnahmen Schlüsseldepot Karte
+** `Deposit Total`: Total Bruttoeinnahmen Schlüsseldepot [`Deposit_Cash` + `Deposit_Card`]
+** `Rental_Cash`: Bruttoeinnahmen Raummiete bar
+** `Rental_Card`: Bruttoeinnahmen Raummiete Karte
+** `Rental Total`: Total Bruttoeinnahmen Raummiete [`Rental_Cash` + `Rental_Card`]
+** `SoFe_Cash`: Bruttoeinnahmen Sommerfest bar
+** `SoFe_Card`: Bruttoeinnahmen Sommerfest Karte
+** `SoFe Total`: Total Bruttoeinnahmen Sommerfest [`SoFe_Cash` + `SoFe_Card`]
+* Bruttowerte Konsumation, Trinkgeld und Totale nach Zahlungsart:
+** `Gross Cash`: Total Bruttoeinnahmen bar [`MiTi_Cash` + `Cafe_Cash` + `Verm_Cash` + `SoFe_Cash` + `Deposit_Cash` + `Packaging_Cash` + `Rental_Cash` + `Culture_Cash`]
+** `Tips_Cash`: Trinkgeld bar
+** `SumUp Cash`: Total Einnahmen bar [`Gross Cash` + `Tips_Cash`]
+** `Gross Card`: Total Bruttoeinnahmen Karte [`MiTi_Card` + `Cafe_Card` + `Verm_Card` + `SoFe_Card` + `Deposit_Card` + `Packaging_Card` + `Rental_Card` + `Culture_Card`]
+** `Tips_Card`: Trinkgeld Karte
+** `SumUp Card`: Total Bruttoeinnahmen Karte [`Gross Card` + `Tips_Card`]
+** `Gross Total`: Total Bruttoeinnahmen [`Gross Cash` + `Gross Card`]
+** `Tips Total`: [`Tips_Cash` + `Tips_Card`]
+** `SumUp Total`: [`Gross Total` + `Tips Total`] oder [`SumUp Cash` + `SumUp Card`]
+* Kartenzahlungen: Bruttowerte, Kommission und Nettowerte nach Topic:
+** `Gross Card MiTi`: Bruttoeinnahmen Mittagstisch Karte [`MiTi_Card`] (inklusive LoLa-Getränke)
+** `MiTi_Commission`: Kartenkommission Mittagstisch (Menüs und Trinkgeld, nicht aber LoLa-Getränke)
+** `Net Card MiTi`: Nettoeinnahmen Mittagstisch Karte [`Gross Card MiTi` - `MiTi_Commission`]: Kommission auf Menüs und Trinkgeld abgezogen, Verkauf von Getränken noch enthalten
+** `Gross Card LoLa`: Bruttoeinnahmen LoLa Karte (Café, Vermietung, Sommerfest, Schlüsseldepot, Mehrweggeschirr, Raummiete, Kultur) [`Gross Card` - `MiTi_Card`]
+** `LoLa_Commission`: Kartenkommission, die das LoLa trägt: auf allen Topics ausser Mittagstisch (inklusive Trinkgeld und Kooperationen) und auf LoLa-Artikeln, die der Mittagstisch verkauft
+** `LoLa_Commission_MiTi`: Kartenkommission nur auf LoLa-Artikeln, die der Mittagstisch verkauft, also nicht Café oder Vermietung
+** `Net Card LoLa`: Nettoeinnahmen Karte aller Topics ausser Mittagstisch [`Gross Card LoLa` - `LoLa_Commission`]
+** `Gross Card Total`: Bruttoeinnahmen Karte aller Topics [`Gross Card MiTi` + `Gross Card LoLa`]
+** `Total Commission`: Total Kartenkommission aller Topics [`MiTi_Commission` + `LoLa_Commission`]
+** `Net Card Total`: Total Nettoeinnahmen Karte [`Gross Card Total` - `Total Commission`]
+** `Net Payment SumUp MiTi`: Total Nettogutschrift SumUp für den Mittagstisch (Menüs, Trinkgeld, LoLa-Artikel mit Karte) [`MiTi_Card` + `MiTi_Tips_Card` - `MiTi_Total_Commission`]
+* Trinkgeld nach Topic:
+** `MiTi_Tips_Cash`: Trinkgeld Mittagstisch bar
+** `MiTi_Tips_Card`: Trinkgeld Mittagstisch Karte
+** `MiTi_Tips`: Trinkgeld Mittagstisch total [`MiTi_Tips_Cash` + `MiTi_Tips_Card`]
+** `Cafe_Tips`: Trinkgeld Café
+** `Culture_Tips`: Trinkgeld Kultur
+** `Verm_Tips`: Trinkgeld Vermietung
+* Topic Mittagstisch nach Owner:
+** `Gross MiTi (MiTi)`: Bruttoeinnahmen Mittagstisch aus eigenen Menüs (bar und Karte)
+** `Gross MiTi (LoLa)`: Bruttoeinnahmen Mittagstisch aus LoLa-Artikeln (Getränke usw.) (bar und Karte)
+** `Gross MiTi (MiTi) Card`: Bruttoeinnahmen Mittagstisch aus eigenen Menüs, nur Karte, ohne Trinkgeld
+** `Net MiTi (MiTi) Card`: Nettoeinnahmen Mittagstisch aus Menüs mit Karte [`Gross MiTi (MiTi) Card` - `MiTi_Commission`]
+** `Net MiTi (LoLa)`: Nettoeinnahmen Mittagstisch aus LoLa-Artikeln [`Gross MiTi (LoLa)` - `LoLa_Commission_MiTi`]
+** `Contribution MiTi`: Anteil Mittagstisch am Verkauf von LoLa-Artikeln [20% * `Net MiTi (LoLa)`]
+** `Net MiTi (LoLA) - Share LoLa`: 80 % der Nettoeinnahmen Mittagstisch aus LoLa-Artikeln [`Net MiTi (LoLa)` * 0.8]
+** `Sponsored Reductions`: Vom LoLa gesponserte Reduktionen [2 * (`MealCount_Reduced` + `MealCount_Praktikum`)]
+** `Debt to MiTi`: Betrag, den das LoLa dem Mittagstisch auszahlt [`Net Payment SumUp MiTi` - `Net MiTi (LoLA) - Share LoLa` + `Sponsored Reductions`]
+** `Income LoLa MiTi`: Einnahmen LoLa aus LoLa-Artikeln, die der Mittagstisch verkauft [`Gross MiTi (LoLa)` - `Contribution MiTi`]
+** `PaidOut Sumup`: Total Gutschrift SumUp [`Net Card Total` + `Tips_Card`]
+* Statistik für den Mittagstisch:
+** `MealCount_Regular`: Anzahl reguläre Menüs pro Tag
+** `MealCount_Reduced`: Anzahl vom LoLa reduzierte Menüs pro Tag
+** `MealCount_Children`: Anzahl Kindermenüs pro Tag
+** `MealCount_Praktikum`: Anzahl vom LoLa unterstützte Menüs für Praktikant:innen pro Tag
+* Menüs für Praktikant:innen
+** `Total Praktikum`: Total der vom LoLa übernommenen Menüs für Praktikant:innen pro Tag

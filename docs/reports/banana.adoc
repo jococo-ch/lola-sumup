@@ -1,0 +1,42 @@
+= Export Banana
+
+Der Export Banana ist eine Vorlage zum Kopieren der monatlichen SumUp-Buchungen.
+Er zeigt im Wesentlichen die Monatstotal-Zeile des xref:accounting.adoc[Exports Accounting] in einer anderen Sicht (pivotiert).
+Die Zellen lassen sich kopieren und direkt ins Journal der Buchhaltungssoftware Banana einfügen.
+
+Die Spalten der Datei:
+
+* `Datum`: Der letzte Tag des Monats, mit den Ausnahmen unten
+* `Beleg`: Leere Platzhalterspalte
+* `Rechnung`: Leere Platzhalterspalte
+* `Beschreibung`: Der Buchungstext, beginnt bei den Monatstotalen immer mit "SU " (für SumUp)
+* `KtSoll`: Das Konto im Soll
+* `KtHaben`: Das Konto im Haben
+* `Anzahl`: Leere Platzhalterspalte
+* `Einheit`: Leere Platzhalterspalte
+* `Preis/Einheit`: Leere Platzhalterspalte
+* `Betrag CHF`: Der Betrag der Buchung
+
+Buchungen mit dem Betrag 0 werden weggelassen.
+
+[#einzelbuchungen]
+== Einzelbuchungen statt Monatstotal
+
+Für zwei Geschäftsfälle ersetzt der Export die Monatstotale durch einzelne Buchungen:
+
+* Raummiete (Topic `Rental`): eine Buchung pro Transaktion auf `31000`, mit dem Datum und der Beschreibung der Transaktion,
+im Soll `10920` bei Kartenzahlung, sonst `10000`.
+* Kooperationen (Owner `PaidOut`): pro Tag eine Buchung je Zahlungsart, `10920/20121` "SU Kooperation Karte" und `10000/20121` "SU Kooperation bar",
+sowie eine Auszahlung `20121/10000` "SU Kooperation Ausbezahlt".
+
+Die Monatstotale mit diesen Konten im Haben fallen dann weg.
+
+Die Überweisung an den Mittagstisch (`10930/10100`) hat kein Datum. Es wird beim Buchen mit dem Datum der tatsächlichen Zahlung ergänzt.
+
+[#rundungskorrektur]
+== Rundungskorrektur
+
+Weicht der Saldo von `20051` im Monatstotal von 0 ab, enthält der Export auf den letzten Tag des Monats die Buchung
+"SU Rundungskorrektur 20051" über den Betrag der Abweichung:
+`20051/68450`, wenn im Haben von `20051` mehr steht, sonst `68450/20051`.
+Die Hintergründe stehen in der xref:../buchungslogik.adoc#rundungskorrektur[Buchungslogik].

@@ -1,0 +1,93 @@
+= Schritt 1: Vorbereiten (`prepare`)
+
+Der Befehl `lola-sumup prepare`:
+
+----
+Prepares an enriched intermediate file from the original sumup sales report CSV and transaction report CSV
+
+Usage: lola-sumup prepare [OPTIONS] --sales-report <SALES_REPORT> --transaction-report <TRANSACTION_REPORT> <MONTH>
+
+Arguments:
+  <MONTH>  the month for which transactions are to be processed (<yyyymm>, e.g. 202404)
+
+Options:
+  -s, --sales-report <SALES_REPORT>              the sales-report to process
+  -t, --transaction-report <TRANSACTION_REPORT>  the transaction-report to process
+  -o, --output-dir <OUTPUT_DIR>                  the directory to write to, defaults to the current directory
+  -h, --help                                     Print help
+  -V, --version                                  Print version
+----
+
+Er erzeugt eine Zwischendatei mit einem Namen wie `intermediate_202604_20260503142215.xlsx`.
+`202604` ist der verarbeitete Monat, der Zeitstempel gibt an, wann der Schritt ausgeführt wurde
+(03. Mai 2026, 14:22:15).
+
+[#expected-input-files]
+== Erwartete Eingabedateien
+
+* Der Verkaufsbericht ist durch Kommas getrennt, der Transaktionsbericht durch Semikolons.
+* Die beiden Berichte werden über `Transaktionsnummer` (Verkaufsbericht) und `Referenz` (Transaktionsbericht) zusammengeführt.
+* Der `Zeitstempel` des Transaktionsberichts ist in UTC und wird in Lokalzeit (`Europe/Zurich`) umgerechnet. Der Verkaufsbericht ist in Lokalzeit.
+* Aus dem Transaktionsbericht werden nur Zeilen ohne Barzahlung mit `Transaktionsart` `Zahlung` verwendet. Barzahlungen werden aus dem Verkaufsbericht übernommen, Rückerstattungen werden am `Typ` im Verkaufsbericht erkannt.
+* Der Schritt bricht ab, wenn eine erfolgreiche Zahlung ohne Bargeld nur in einem der beiden Berichte vorkommt.
+
+[#manual-redaction]
+== Bestehende Transaktionen von Hand korrigieren
+
+Die letzten vier Spalten der Zwischendatei werden nach Regeln vorbelegt.
+Die Werte können falsch sein und dürfen korrigiert werden.
+Dabei müssen die <<constraints,Regeln für Korrekturen>> eingehalten werden, sonst bricht der Export ab.
+
+Die vier Spalten, die geändert werden dürfen:
+
+* `Topic`: Das Thema der Transaktion, eines von
+** `MiTi`: Verkäufe des Mittagstischs. Wird automatisch gesetzt, wenn die Transaktion vor 14:15 stattfand (ausser am Wochenende), oder vor dem Schichtwechsel, wenn dieser als "SCHICHTWECHSEL" erfasst wurde. Am Montag gilt es bis 18:00.
+Artikel der Kategorie "Mittagstisch" sind immer `MiTi`. Die übrigen Artikel einer Transaktion mit einem solchen Artikel sind ebenfalls `MiTi`, wo sie sonst `Cafe` wären. So nimmt ein Menü, das nach dem Schichtwechsel erfasst wurde, die mitverkauften Artikel mit.
+** `Cafe`: Verkäufe des LoLa-Cafés. Wird automatisch gesetzt, wenn die Transaktion zwischen 14:15 (oder nach dem SCHICHTWECHSEL) und 18:00 stattfand, ausser am Montag, oder am Wochenende vor 18:00.
+** `Verm`: Verkäufe von Mieter:innen der Räume.
+** `SoFe`: Verkäufe am Sommerfest.
+** `Deposit`: Schlüsseldepot.
+** `Rental`: Raummiete.
+** `Culture`: Verkäufe an kulturellen Anlässen (Kooperationen).
+Wird automatisch gesetzt, wenn die Transaktion nach 18:00 (oder vor 06:00) stattfand.
+** `Packaging`: Verkauf von Mehrweggeschirr.
+* `Owner`: Nur für zwei Topics relevant, bei allen anderen muss die Spalte leer sein:
+** `MiTi`: `LoLa` (Getränke und Esswaren des LoLa, die der Mittagstisch verkauft) oder `MiTi` (Menüs, die der Mittagstisch selbst kocht und verkauft)
+** `Culture`: `LoLa` (Getränke und Esswaren des LoLa, die Kooperationspartner verkaufen) oder `PaidOut` (Menüs, die die Partner selbst herstellen und verkaufen)
+* `Purpose`: `Consumption` oder `Tip` (Ersteres gilt auch für die Topics `Deposit`, `Rental`, `Culture` und `SoFe`)
+* `Comment`: Leer, kann von Hand ausgefüllt werden, um den Zusammenhang festzuhalten
+
+[#artificial-transactions]
+== Barzahlungen nachtragen, die nicht in SumUp erfasst wurden
+
+Transaktionen, die nicht in SumUp erfasst wurden, können als zusätzliche Zeilen nachgetragen werden.
+
+Dabei sind die Felder wie folgt zu füllen oder leer zu lassen:
+
+* `Account`: Eine E-Mail-Adresse, die eindeutig zeigt, wer die Zeile nachgetragen hat
+* `Date`
+* `Time`: Bestmöglich geschätzt
+* `Type`: "Sales"
+* `Transaction ID`: Leer lassen
+* `Payment Method`: `Cash` (Kartenzahlungen fehlen in SumUp nie)
+* `Quantity`: Bestmöglich geschätzt
+* `Description`: Möglichst genau, am besten eine bestehende Beschreibung kopieren
+* `Currency`: "CHF"
+* `Price (Gross)`: Der bezahlte Betrag
+* `Price (Net)`: Derselbe Wert wie in `Price (Gross)`
+* `Commission`: 0 (Barzahlung)
+* `Topic`: Siehe die Liste der Topics oben
+* `Owner`: `MiTi` oder `LoLa` beim Topic `MiTi`, `LoLa` oder `PaidOut` beim Topic `Culture`, sonst leer
+* `Purpose`: Meist `Consumption`, ausser es ist ein Trinkgeld
+* `Comment`: Ein Hinweis für die spätere Prüfung, warum die Zeile nachgetragen wurde (z. B. Verweis auf eine E-Mail)
+
+[#constraints]
+== Regeln für Korrekturen
+
+Für alle Zeilen, aus SumUp wie nachgetragen, muss gelten:
+
+* `Payment Method`, `Topic` und `Purpose` enthalten gültige Werte
+* `Owner` enthält einen gültigen Wert oder ist leer
+* beim `Topic` `MiTi` ist `Owner` entweder `MiTi` oder `LoLa`
+* beim `Topic` `Culture` ist `Owner` entweder `LoLa` oder `PaidOut`
+* bei allen anderen Topics ist `Owner` leer

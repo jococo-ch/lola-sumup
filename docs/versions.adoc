@@ -1,0 +1,18 @@
+= Versionen und SumUp-Berichtsformate
+
+SumUp hat das Format seiner Berichte mehrmals geändert.
+`lola-sumup` wurde jeweils angepasst, ohne die älteren Formate weiter zu unterstützen.
+Für die Berichte eines Monats ist deshalb die passende Version zu verwenden.
+
+[cols="1,4",options="header"]
+|===
+| Version | SumUp-Berichte
+| 0.1.0   | Bis April 2024
+| 0.2.0   | Ab Mai 2024, Zwischendatei und Exporte als CSV
+| 0.3.0   | Ab September 2025, Zwischendatei und Exporte als XLSX
+| 0.4.0   | Ab Dezember 2025, statt Topic Culture/PaidOut gibt es das Topic Culture mit den Ownern LoLa/PaidOut
+| 0.4.1   | Ab März 2026, mit den neuen Spalten Category und SKU im Verkaufsbericht
+| 0.4.10  | Ab April 2026, mit den umbenannten Spalten Kategorie und Artikelnummer
+| 0.5.2   | Ab September 2026, mit dem neuen Format des Transaktionsberichts
+| 0.5.4   | Ab November 2026, mit dem neuen Format des Transaktionsberichts (Semikolon als Trennzeichen, Zeitstempel in UTC, mit Barzahlungen)
+|===

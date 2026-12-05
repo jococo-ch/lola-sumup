@@ -15,24 +15,26 @@ It turns the monthly SumUp CSV reports into LoLa-specific Excel files:
 
 The former `close` subcommand lives in the sibling repository `../lola`.
 
-## The README Is the Specification (mandatory reading before any task)
+## The Documentation Is the Specification (mandatory reading before any task)
 
-`README.md` is the functional specification: the topic heuristics, the
-redaction constraints, every export column with its formula, and the balance
-checks on the transitory accounts. Read the section the task touches before
-writing any test or code.
+`docs/` is the functional specification, starting at `docs/index.adoc`: the
+topic heuristics and redaction constraints (`docs/prepare.adoc`), every export
+column with its formula (`docs/reports/`), and the balance checks on the
+transitory accounts (`docs/reports/accounting.adoc`). Read the document the
+task touches before writing any test or code. `README.md` only introduces the
+project and links there.
 
-The README is the current best description of the intended behaviour, not a
-frozen contract. If, while working, you conclude that a heuristic, formula or
-column should be different:
+The documentation is the current best description of the intended behaviour,
+not a frozen contract. If, while working, you conclude that a heuristic,
+formula or column should be different:
 
 1. **Stop.** Do not implement the deviation silently.
 2. **Describe** the change and why it serves the bookkeeping better than what
-   the README says. If you cannot explain it, follow the README.
+   the documentation says. If you cannot explain it, follow the documentation.
 3. **Ask** before writing tests or code that reflect it.
-4. **If agreed**, update the README first, then implement.
+4. **If agreed**, update the documentation first, then implement.
 
-README and code must always describe the same program.
+Documentation and code must always describe the same program.
 
 ## Layout
 
@@ -99,7 +101,7 @@ Applies to `.rs`, `.yml`, `.toml` and `justfile`.
 |---|---|
 | A name | A better name |
 | Git | Nothing. Why it changed and what it replaced belongs in the commit message |
-| The README | One reference to the section, never a paraphrase |
+| `docs/` | One reference to the document and section, never a paraphrase |
 | An assert message | Nothing |
 
 The test for each comment: *what change would this stop someone making?* If
@@ -112,13 +114,13 @@ what the function does, in English.
 ### A name taken from a document needs a body behind it
 
 Domain terms (`Topic`, `Owner`, `Purpose`, `MiTi`, `PaidOut`, account numbers,
-column names) come from the README and from SumUp's own headers. Before a term
-becomes an identifier or a column name, check that the README body uses it with
-the meaning you intend, not only a heading.
+column names) come from `docs/` and from SumUp's own headers. Before a term
+becomes an identifier or a column name, check that the body of a document uses
+it with the meaning you intend, not only a heading.
 
 Column names are a contract with SumUp's CSV format and with the Excel files
-users edit by hand. Renaming one is a breaking change: README, version table
-and tests change with it.
+users edit by hand. Renaming one is a breaking change: documentation, version
+table and tests change with it.
 
 ### Rust
 
@@ -131,7 +133,10 @@ and tests change with it.
 - Data processing uses polars lazy expressions. Reuse the helpers in
   `export_details.rs` before writing a new aggregation.
 - Console output for the user is **German** (`report_log.rs`). Identifiers,
-  comments, doc comments and the README are English.
+  comments, doc comments, the README and `docs/development.adoc` are English.
+- Documentation of business logic and of what users see is **German**: every
+  document in `docs/` except `development.adoc`. Column names, account numbers
+  and CLI help stay as the program writes them.
 
 ### Tests
 
@@ -158,6 +163,13 @@ the existing `timezones` feature does.
   header — the excess is dropped without a trace in the rendered page.
 - Match the wrapping of the file you edit. `README.md` uses long lines; this
   file is wrapped at 80 columns.
+
+### AsciiDoc
+
+The documents in `docs/` are AsciiDoc, rendered by GitHub. Link between them
+with `xref:other.adoc#anchor[text]`, and give every section that is linked an
+explicit `[#anchor]`, as GitHub's generated ids are not stable. The rules on
+two states of one claim and on wrapping above apply here as well.
 - **A section never records two states of one claim.** When you are about to
   write *corrected*, *previously*, *used to*: read the whole section, write
   the position that holds once, and mention the change only where a reader
@@ -237,7 +249,7 @@ needs it, never to a module or the crate. The existing `too_many_lines` and
 
 ## Never Assert a Fact You Have Not Checked
 
-Nothing goes into the README, a commit message or this file as a fact unless
+Nothing goes into `docs/`, the README, a commit message or this file as a fact unless
 it came from something run, read or measured in that session: counts, dates,
 versions, file names, behaviour. If it cannot be checked cheaply, leave it out.
 This applies to figures copied from older text as much as to new ones.
@@ -246,9 +258,13 @@ This applies to figures copied from older text as much as to new ones.
 
 | Changed | Update |
 |---|---|
-| Export column, formula, heuristic, constraint | The matching `README.md` section |
-| Adaptation to a new SumUp report format | `README.md` version table |
-| CLI arguments or help text | `README.md` CLI section |
+| Heuristic, constraint, input format | `docs/prepare.adoc` |
+| Export column or formula | The matching `docs/reports/*.adoc` |
+| Account, posting or balance check | `docs/reports/accounting.adoc`, `docs/reports/banana.adoc`, `docs/buchungslogik.adoc` (including its worked examples) |
+| Adaptation to a new SumUp report format | `docs/versions.adoc` |
+| CLI arguments or help text | `docs/index.adoc` (CLI section), `docs/prepare.adoc`, `docs/export.adoc` |
+| The window | `docs/window.adoc` |
+| Releasing, cargo-dist | `docs/development.adoc` |
 | Workflow secrets | `SECRETS.adoc` |
 | A standing fact about working in this repo | This file |
 
@@ -283,7 +299,7 @@ re-deriving it.
 ## Project Knowledge vs. Personal Notes
 
 If a note is true for anyone who checks out this project, it belongs in this
-file, the README or a commit message — not in an agent's private memory, where
+file, `docs/` or a commit message — not in an agent's private memory, where
 no reviewer sees it and no second developer inherits it.
 
 ## Sandbox Notes
@@ -300,7 +316,7 @@ project:
 ## Session Startup Checklist
 
 1. Read this file.
-2. Read the `README.md` section the task touches.
+2. Read the document in `docs/` the task touches.
 3. `git status` and `git branch`: clean tree, right branch. For new feature or
    fix work, create a branch off `main`.
 4. Run `just verify` to establish a green baseline before changing anything.

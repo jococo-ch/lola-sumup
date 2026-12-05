@@ -38,7 +38,7 @@ that nobody notices (CLAUDE.md → What to Do When Unsure).
    (`cargo tree -e features -i <name>`). Weigh it against "What we expose".
    Affected, not affected, or cannot tell, with the evidence.
 5. **Fixed bugs that concern us.** For each fix, search `src/`, the comments
-   in `Cargo.toml`, `README.md` and `git log` for the dependency's name and
+   in `Cargo.toml`, `docs/` and `git log` for the dependency's name and
    the symptom. Two outcomes matter: a workaround here the fix makes obsolete
    (the `timezones` feature of `polars` is one), and a bug we are exposed to
    without having noticed. A workaround that can go is a proposal, not a

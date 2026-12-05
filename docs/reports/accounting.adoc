@@ -1,0 +1,57 @@
+= Export Accounting
+
+Der Export Accounting liefert der Buchhaltung die nötigen Angaben pro Monat.
+Die Geschäftsfälle hinter den Buchungen sind in der xref:../buchungslogik.adoc[Buchungslogik] erklärt.
+
+Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:details.adoc[Export Details]):
+
+* `Date`: [`Date`]
+* `Payment SumUp`: Nettoeinnahmen und Trinkgeld mit Karte. Tägliche Gutschrift von SumUp (am nächsten Werktag) [`Net Card Total` + `Tips_Card`]. Wird `10110/10920` gebucht, aber nach dem Kontoauszug, nicht nach diesem Export.
+* `Total Cash Debit`: Total Bareingang pro Tag [`Gross Cash` - `MiTi_Cash` - `Culture (PaidOut) Total`]
+* `Total Card Debit`: Total Karteneingang pro Tag [`Gross Card LoLa` + `Tips_Card` - `MiTi_Tips_Card`]
+* `10000/23050`: Schlüsseldepot bar [`Deposit_Cash`]
+* `10000/30200`: Café bar [`Cafe_Cash`]
+* `10000/30700`: Verkäufe bei Vermietung bar [`Verm_Cash`] (LoLa-Esswaren, die Mieter:innen verkaufen)
+* `10000/30810`: Sommerfest bar [`SoFe_Cash`] (LoLa-Esswaren am Sommerfest)
+* `10000/31000`: Raummiete bar [`Rental_Cash`]
+* `10000/32000`: Kulturverkäufe bar [`Culture (LoLa) Cash`]
+* `10000/46000`: Mehrweggeschirr bar, Minderung des Materialaufwands [`Packaging_Cash`]
+* `10000/20121`: Kooperation bar, an Kooperationspartner weiterzugeben [`Culture (PaidOut) Cash`]
+* `10920/20121`: Kooperation Karte, an Kooperationspartner weiterzugeben [`Culture (PaidOut) Card`]
+* `20121/10000`: Barauszahlung an Kooperationspartner, für Bar- und Kartenzahlungen [`Culture (PaidOut) Total`]
+* `10920/23050`: Schlüsseldepot Karte [`Deposit_Card`]
+* `10920/30200`: Café Karte [`Cafe_Card`]
+* `10920/30700`: Verkäufe bei Vermietung Karte [`Verm_Card`] (LoLa-Esswaren, die Mieter:innen verkaufen)
+* `10920/30810`: Sommerfest Karte [`SoFe_Card`] (LoLa-Esswaren am Sommerfest)
+* `10920/31000`: Raummiete Karte [`Rental_Card`]
+* `10920/32000`: Kulturverkäufe Karte [`Culture (LoLa) Card`]
+* `10920/46000`: Mehrweggeschirr Karte, Minderung des Materialaufwands [`Packaging_Card`]
+* `10920/20051`: Nettoeinnahmen und Trinkgeld mit Karte Mittagstisch [`Net Card MiTi` + `MiTi_Tips_Card`]
+* `10920/10910`: Trinkgeld LoLa mit Karte [`Tips_Card` - `MiTi_Tips_Card`]
+* `68450/10920`: Kartenkommission, die das LoLa trägt: auf allen Topics ausser Mittagstisch (inklusive Trinkgeld und Kooperationen) und auf LoLa-Artikeln, die der Mittagstisch verkauft [`LoLa_Commission`]
+* `59991/20051`: Vom LoLa gesponserte Reduktionen [`Sponsored Reductions`]
+* `59991/20120`: Vom LoLa übernommene Menüs für Praktikant:innen [`Total Praktikum`]
+* `20051/10930`: Betrag, den das LoLa dem Mittagstisch schuldet [`Debt to MiTi`]
+* `20051/30500`: Einnahmen LoLa aus LoLa-Artikeln, die der Mittagstisch verkauft [`Gross MiTi (LoLa)` - `Contribution MiTi` = `Income LoLa MiTi`]
+* `10930/10100`: Überweisung an den Mittagstisch [`Debt to MiTi`, wie `20051/10930`], gebucht mit dem Datum der tatsächlichen Zahlung
+
+Die ersten drei Spalten nach dem Datum werden nicht gebucht.
+Sie dienen dem Abgleich:
+
+* `Payment SumUp` muss mit dem Kontoauszug übereinstimmen, auf dem die täglichen SumUp-Gutschriften erscheinen
+(sie kommen einen oder mehrere Tage später auf unser Konto).
+* `Total Cash Debit` und `Total Card Debit` helfen beim Abgleich mit dem Kassendokument.
+Die beiden Spalten können pro Tag mehrere Einträge im Kassendokument zusammenfassen.
+
+[#transitory-accounts]
+== Prüfung der Durchlaufkonten
+
+Der Saldo der Durchlaufkonten darf weder an einem Tag noch im Monatstotal betragsmässig grösser als 0.05 sein:
+
+* für `10920`: abs(`10920/30200` + `10920/30700` + `10920/30810` + `10920/23050` + `10920/46000` + `10920/31000` + `10920/32000` + `10920/20051` + `10920/20121` + `10920/10910` - `Payment SumUp` - `68450/10920`) < 0.05
+* für `20051`: abs(`10920/20051` - `20051/10930` - `20051/30500` + `59991/20051`) < 0.05
+* für `20121`: abs(`10000/20121` + `10920/20121` - `20121/10000`) < 0.05
+
+Bei `10920` und `20121` bricht der Export ab, wenn die Bedingung verletzt ist.
+Bei `20051` bricht er nicht ab. Der Saldo des Monatstotals wird stattdessen mit einer
+xref:banana.adoc#rundungskorrektur[Rundungskorrektur] im Export Banana ausgeglichen.
