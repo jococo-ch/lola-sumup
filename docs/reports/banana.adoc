@@ -39,3 +39,4 @@ Die Überweisung an den Mittagstisch (`10930/10100`) hat kein Datum. Es wird bei
 Weicht der Saldo von `20051` im Monatstotal von 0 ab, enthält der Export auf den letzten Tag des Monats die Buchung
 "SU Rundungskorrektur 20051" über den Betrag der Abweichung:
 `20051/68450`, wenn im Haben von `20051` mehr steht, sonst `68450/20051`.
+Die Hintergründe stehen in der xref:../buchungslogik.adoc#rundungskorrektur[Buchungslogik].

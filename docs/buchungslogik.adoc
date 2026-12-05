@@ -1,0 +1,318 @@
+= Buchungslogik
+:toc:
+:toc-title: Inhalt
+
+Dieses Dokument erklärt für die Buchhaltung des LoLa, welche Buchungen `lola-sumup` aus den SumUp-Daten ableitet und warum.
+Jeder Geschäftsfall wird als Buchungssatz (Soll an Haben) und mit den betroffenen T-Konten gezeigt.
+
+Die Buchungssätze stehen im xref:reports/accounting.adoc[Export Accounting] als Spalten `Soll/Haben` (z. B. `10920/30200`)
+und im xref:reports/banana.adoc[Export Banana] als Zeilen mit `KtSoll` und `KtHaben`, bereit zum Einfügen in Banana.
+
+Die Beträge in den Beispielen sind erfunden, aber mit den Formeln des Programms gerechnet.
+
+[#konten]
+== Konten
+
+[cols="1,3,5",options="header"]
+|===
+| Konto | Name | Rolle in lola-sumup
+| 10000 | Kassenguthaben | Barkasse des LoLa
+| 10100 | PCK 40-2519-7 | Bankkonto, von dem der Mittagstisch bezahlt wird
+| 10110 | PCK Sumup | Bankkonto, auf dem die SumUp-Gutschriften eingehen
+| 10910 | Kassenkorrekturkonto | Trinkgeld LoLa, das mit Karte bezahlt wurde
+| 10920 | Durchlaufkonto Sumup | Kartenzahlungen, bis SumUp sie gutschreibt
+| 10930 | Durchlaufkonto MiTi | Betrag für den Mittagstisch, bis er überwiesen ist
+| 20051 | Kreditor Sumup Mittagstisch | Abrechnung mit dem Mittagstisch
+| 20120 | Durchlaufkonto Spesen Praktikum | Menüs der Praktikant:innen, bis sie ausbezahlt sind
+| 20121 | Durchlaufkonto Kooperationen (PO) | Einnahmen für Kooperationspartner, bis sie ausbezahlt sind
+| 23050 | Schlüsseldepot | Erhaltene Schlüsseldepots
+| 30200 | Ertrag Café |
+| 30500 | Ertrag Mittagstisch | Anteil LoLa an LoLa-Artikeln, die der Mittagstisch verkauft
+| 30700 | Getränke und Verpflegung bei Vermietung |
+| 30810 | Sommerfest |
+| 31000 | Vermietung LOLA | Raummiete
+| 32000 | Kulturelle Einnahmen | LoLa-Artikel an Kulturanlässen
+| 46000 | übriger direkter Aufwand | Mehrweggeschirr (Minderung des Aufwands)
+| 59991 | übriger Personalaufwand MiTi | Reduktionen und Menüs für Praktikant:innen
+| 68450 | Sumup Kommission | Kartenkommission, die das LoLa trägt
+|===
+
+[#grundsaetze]
+== Grundsätze
+
+Beträge:: Alle Verkaufsbeträge sind die Beträge, die die Kundschaft bezahlt hat. Die Kartenkommission wird getrennt davon gebucht.
+Barzahlungen:: Gehen direkt auf die Kasse `10000`. Bareinnahmen des Mittagstischs gehören dem Mittagstisch und werden beim LoLa nicht gebucht (siehe <<mittagstisch>>).
+Kartenzahlungen:: Werden brutto auf das Durchlaufkonto `10920` gebucht. SumUp schreibt am nächsten Werktag den Betrag nach Abzug der Kommission auf `10110` gut.
+Die Gutschrift wird nach dem Kontoauszug gebucht (`10110/10920`), die Kommission mit `68450/10920`. Danach ist `10920` ausgeglichen.
+Trinkgeld bar:: Wird nicht gebucht. Das Personal nimmt es direkt aus der Kasse.
+Buchungsdatum:: Die Buchungen werden als Monatstotal auf den letzten Tag des Monats gebucht. Ausnahmen:
+* Raummiete: eine Buchung pro Transaktion, mit der Beschreibung aus SumUp
+* Kooperationen: eine Buchung pro Tag und Zahlungsart, und eine Auszahlung pro Tag
+* Überweisung an den Mittagstisch: mit dem Datum der tatsächlichen Zahlung, im Export Banana leer
+Durchlaufkonten:: `10920`, `20051` und `20121` sind nach allen Buchungen eines Tages und des Monats ausgeglichen, bis auf Rundungsdifferenzen.
+Der Export prüft das, wie im xref:reports/accounting.adoc#transitory-accounts[Export Accounting] beschrieben.
+
+[#lola-verkaeufe]
+== Verkäufe des LoLa
+
+Für alle Verkäufe, deren Ertrag ganz dem LoLa gehört, gilt dasselbe Muster.
+Nur das Ertragskonto wechselt mit dem Topic.
+
+[cols="2,1,2,2",options="header"]
+|===
+| Geschäftsfall | Topic | bar | Karte
+| Café | `Cafe` | `10000/30200` | `10920/30200`
+| Verkäufe bei Vermietung | `Verm` | `10000/30700` | `10920/30700`
+| Sommerfest | `SoFe` | `10000/30810` | `10920/30810`
+| Raummiete | `Rental` | `10000/31000` | `10920/31000`
+| LoLa-Artikel an Kulturanlässen | `Culture`, Owner `LoLa` | `10000/32000` | `10920/32000`
+| Schlüsseldepot | `Deposit` | `10000/23050` | `10920/23050`
+| Mehrweggeschirr | `Packaging` | `10000/46000` | `10920/46000`
+|===
+
+Beim Schlüsseldepot entsteht kein Ertrag, sondern eine Schuld gegenüber der Mieterschaft.
+Beim Mehrweggeschirr mindert der Verkauf den Aufwand auf `46000`.
+
+=== Beispiel: Café
+
+Ein Kaffee und Kuchen für 20.00 werden bar bezahlt, ein anderer Einkauf für 30.00 mit Karte. SumUp verrechnet 0.45 Kommission.
+
+[cols="1,3,1",options="header"]
+|===
+| Soll/Haben | Text | Betrag
+| `10000/30200` | SU Cafe bar | 20.00
+| `10920/30200` | SU Cafe Karte | 30.00
+| `68450/10920` | SU Kartenkommission | 0.45
+| `10110/10920` | Gutschrift SumUp (nach Kontoauszug) | 29.55
+|===
+
+.10920 Durchlaufkonto Sumup
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Café Karte (30200) | 30.00 | Kommission (68450) | 0.45
+| | | Gutschrift SumUp (10110) | 29.55
+h| Total h| 30.00 h| Total h| 30.00
+|===
+
+[#trinkgeld]
+== Trinkgeld
+
+[cols="2,2,3",options="header"]
+|===
+| Geschäftsfall | Buchung | Bemerkung
+| Trinkgeld LoLa bar | keine | Das Personal nimmt es aus der Kasse.
+| Trinkgeld LoLa Karte | `10920/10910` | Das Personal nimmt den Betrag ebenfalls bar aus der Kasse. Die Barentnahme ist nicht Teil der Exporte.
+| Trinkgeld Mittagstisch bar | keine | Gehört dem Mittagstisch.
+| Trinkgeld Mittagstisch Karte | in `10920/20051` | Wird dem Mittagstisch mit der Abrechnung überwiesen, siehe <<mittagstisch>>.
+|===
+
+Die Kommission auf Trinkgeld LoLa trägt das LoLa (`68450`), die auf Trinkgeld des Mittagstischs der Mittagstisch.
+
+[#kooperationen]
+== Kooperationen (PaidOut)
+
+An Kulturanlässen verkaufen Kooperationspartner eigene Menüs oder Eintritte über die SumUp-Kasse des LoLa.
+Diese Transaktionen haben das Topic `Culture` und den Owner `PaidOut`.
+Der Ertrag gehört dem Partner. Das LoLa zahlt ihm am selben Tag alles bar aus der Kasse aus, auch was mit Karte bezahlt wurde.
+
+[cols="2,1,3",options="header"]
+|===
+| Geschäftsfall | Buchung | Text in Banana
+| Einnahme für Partner bar | `10000/20121` | SU Kooperation bar
+| Einnahme für Partner Karte | `10920/20121` | SU Kooperation Karte
+| Barauszahlung an Partner | `20121/10000` | SU Kooperation Ausbezahlt
+|===
+
+Der Partner erhält den vollen Betrag. Die Kartenkommission bleibt beim LoLa (`68450`),
+da es zu aufwendig wäre, sie auf die zahlreichen Kooperationspartner zu verteilen.
+Anders beim Mittagstisch, siehe <<mittagstisch>>.
+
+LoLa-Artikel, die an einem Kulturanlass verkauft werden (Owner `LoLa`), sind normale <<lola-verkaeufe,Verkäufe des LoLa>> auf `32000`.
+
+=== Beispiel: Eintritte eines Kooperationspartners
+
+Ein Eintritt zu 15.00 wird bar bezahlt, einer zu 15.00 mit Karte (Kommission 0.23).
+
+[cols="1,3,1",options="header"]
+|===
+| Soll/Haben | Text | Betrag
+| `10000/20121` | SU Kooperation bar | 15.00
+| `10920/20121` | SU Kooperation Karte | 15.00
+| `20121/10000` | SU Kooperation Ausbezahlt | 30.00
+| `68450/10920` | SU Kartenkommission | 0.23
+| `10110/10920` | Gutschrift SumUp (nach Kontoauszug) | 14.77
+|===
+
+.20121 Durchlaufkonto Kooperationen (PO)
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Auszahlung bar (10000) | 30.00 | Einnahme bar (10000) | 15.00
+| | | Einnahme Karte (10920) | 15.00
+h| Total h| 30.00 h| Total h| 30.00
+|===
+
+.10000 Kassenguthaben (nur dieser Geschäftsfall)
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Einnahme bar (20121) | 15.00 | Auszahlung an Partner (20121) | 30.00
+h| Total h| 15.00 h| Total h| 30.00
+|===
+
+Die Kasse nimmt 15.00 ein und gibt 30.00 aus: Der Partner erhält auch die 15.00, die das LoLa erst mit der SumUp-Gutschrift erhält.
+
+[#mittagstisch]
+== Mittagstisch
+
+Der Mittagstisch kocht und verkauft seine Menüs auf eigene Rechnung, nutzt aber die SumUp-Kasse des LoLa.
+Er verkauft dabei auch Getränke und Esswaren des LoLa. Das LoLa und der Mittagstisch rechnen deshalb monatlich ab.
+
+[cols="1,4",options="header"]
+|===
+| Owner | Bedeutung
+| `MiTi` | Menüs, Trinkgeld und alles, was dem Mittagstisch gehört
+| `LoLa` | Getränke und Esswaren des LoLa, die der Mittagstisch verkauft
+|===
+
+Die Regeln der Abrechnung:
+
+* Das Bargeld behält der Mittagstisch, auch für die LoLa-Artikel. Das LoLa bucht davon nichts direkt.
+* Die Kartenzahlungen schreibt SumUp dem LoLa gut. Das LoLa schuldet sie dem Mittagstisch und bucht sie auf `20051`.
+* Die Kommission auf Menüs und Trinkgeld trägt der Mittagstisch. Sie wird vom Betrag auf `20051` abgezogen.
+* Von den LoLa-Artikeln erhält das LoLa 80 % und der Mittagstisch 20 % des Nettobetrags (nach Kommission).
+Die Kommission auf LoLa-Artikeln bucht das LoLa auf `68450` und rechnet sie über die 80/20-Aufteilung mit dem Mittagstisch ab.
+* Für jedes reduzierte Menü und jedes Menü für Praktikant:innen zahlt das LoLa dem Mittagstisch 2.00.
+
+[cols="2,1,3",options="header"]
+|===
+| Geschäftsfall | Buchung | Betrag (Spalte im xref:reports/details.adoc[Export Details])
+| Kartenzahlungen Mittagstisch nach Kommission auf Menüs und Trinkgeld | `10920/20051` | `Net Card MiTi` + `MiTi_Tips_Card`
+| Kommission auf LoLa-Artikeln | `68450/10920` | Teil von `LoLa_Commission`
+| Anteil LoLa an LoLa-Artikeln, bar und Karte | `20051/30500` | `Gross MiTi (LoLa)` - 20 % von `Net MiTi (LoLa)`
+| Reduktionen, 2.00 pro reduziertem Menü und Menü für Praktikant:innen | `59991/20051` | `Sponsored Reductions`
+| Menüs für Praktikant:innen | `59991/20120` | `Total Praktikum`
+| Abrechnung: Betrag für den Mittagstisch | `20051/10930` | `Debt to MiTi`
+| Überweisung an den Mittagstisch | `10930/10100` | `Debt to MiTi`
+|===
+
+Nach der Abrechnung ist `20051` ausgeglichen, nach der Überweisung `10930`.
+
+Menüs für Praktikant:innen übernimmt das LoLa als Spesen.
+`20120` wird am Ende des Praktikums mit der Auszahlung ausgeglichen. Diese Buchung ist nicht Teil der Exporte.
+
+=== Beispiel: ein Tag am Mittagstisch
+
+[cols="3,1,1,>1,>1",options="header"]
+|===
+| Verkauf | Owner | Zahlung | Betrag | Kommission
+| Menü | `MiTi` | Karte | 20.00 | 0.30
+| Menü | `MiTi` | bar | 20.00 |
+| Hauptgang Reduziert | `MiTi` | bar | 12.00 |
+| Trinkgeld | `MiTi` | Karte | 1.00 | 0.02
+| Getränk | `LoLa` | Karte | 5.00 | 0.08
+| Getränk | `LoLa` | bar | 5.00 |
+|===
+
+Die Rechnung:
+
+[cols="4,2,>1",options="header"]
+|===
+| Grösse | Rechnung | Betrag
+| Kartenzahlungen nach Kommission MiTi (`10920/20051`) | 20.00 + 5.00 + 1.00 - 0.30 - 0.02 | 25.68
+| LoLa-Artikel brutto | 5.00 + 5.00 | 10.00
+| LoLa-Artikel netto | 10.00 - 0.08 | 9.92
+| Anteil Mittagstisch, 20 % | 0.2 × 9.92 | 1.98
+| Anteil LoLa (`20051/30500`) | 10.00 - 1.98 | 8.02
+| Reduktion (`59991/20051`) | 1 × 2.00 | 2.00
+| Abrechnung (`20051/10930`) | 25.68 + 2.00 - 8.02 | 19.66
+|===
+
+.20051 Kreditor Sumup Mittagstisch
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Anteil LoLa (30500) | 8.02 | Kartenzahlungen netto (10920) | 25.68
+| Abrechnung (10930) | 19.66 | Reduktion (59991) | 2.00
+h| Total h| 27.68 h| Total h| 27.68
+|===
+
+.10930 Durchlaufkonto MiTi
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Überweisung (10100) | 19.66 | Abrechnung (20051) | 19.66
+h| Total h| 19.66 h| Total h| 19.66
+|===
+
+Zur Kontrolle beide Sichten:
+
+* *Mittagstisch:* Bargeld 37.00 (20.00 + 12.00 + 5.00) und Überweisung 19.66 ergeben 56.66.
+Das sind die Menüs 52.00, das Trinkgeld 1.00 abzüglich Kommission 0.32, die Reduktion 2.00 und der Anteil an den Getränken 1.98.
+* *LoLa:* Ertrag 8.02 auf `30500` abzüglich der Kommission 0.08 auf `68450` ergibt 7.94, das sind 80 % von 9.92.
+
+[#rundungskorrektur]
+== Rundungskorrektur 20051
+
+Die Beträge werden pro Tag auf Rappen gerundet, die Aufteilung 80/20 ebenfalls.
+Dadurch kann `20051` im Monatstotal um wenige Rappen von 0 abweichen.
+Der xref:reports/banana.adoc#rundungskorrektur[Export Banana] gleicht diese Differenz auf den letzten Tag des Monats mit `68450` aus, Text "SU Rundungskorrektur 20051":
+
+* `20051/68450`, wenn im Haben von `20051` mehr steht als im Soll
+* `68450/20051`, wenn im Soll mehr steht
+
+[#beispiel-tag]
+== Beispiel: alle Durchlaufkonten an einem Tag
+
+Die Beispiele oben zusammen mit einem Trinkgeld im Café (2.00 mit Karte, Kommission 0.03, und 1.00 bar)
+und einem LoLa-Getränk an einem Kulturanlass (10.00 mit Karte, Kommission 0.15) ergeben einen ganzen Tag.
+
+[cols="1,3,>1",options="header"]
+|===
+| Soll/Haben | Text | Betrag
+| `10000/30200` | SU Cafe bar | 20.00
+| `10000/20121` | SU Kooperation bar | 15.00
+| `20121/10000` | SU Kooperation Ausbezahlt | 30.00
+| `10920/30200` | SU Cafe Karte | 30.00
+| `10920/32000` | SU Kulturverkäufe Karte | 10.00
+| `10920/20121` | SU Kooperation Karte | 15.00
+| `10920/20051` | SU Netto-Ertrag + Tips Karte MiTi | 25.68
+| `10920/10910` | SU Tips Karte LoLa | 2.00
+| `68450/10920` | SU Kartenkommission | 0.94
+| `59991/20051` | SU Preisreduktionen | 2.00
+| `20051/10930` | SU Anteil MiTi | 19.66
+| `20051/30500` | SU Verkäufe Mittagstisch LoLa | 8.02
+| `10930/10100` | SU Überweisung an MiTi | 19.66
+| `10110/10920` | Gutschrift SumUp (nach Kontoauszug, nicht im Export) | 81.74
+|===
+
+Die Kommission 0.94 auf `68450` besteht aus Café 0.45, Trinkgeld Café 0.03, Getränk über den Mittagstisch 0.08,
+Getränk am Kulturanlass 0.15 und Kooperation 0.23. Die Kommission des Mittagstischs (0.32) ist in den 25.68 bereits abgezogen.
+
+.10920 Durchlaufkonto Sumup
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Café Karte (30200) | 30.00 | Gutschrift SumUp (10110) | 81.74
+| Kultur LoLa Karte (32000) | 10.00 | Kommission (68450) | 0.94
+| Kooperation Karte (20121) | 15.00 | |
+| Mittagstisch netto (20051) | 25.68 | |
+| Trinkgeld LoLa Karte (10910) | 2.00 | |
+h| Total h| 82.68 h| Total h| 82.68
+|===
+
+Die Gutschrift von SumUp (81.74) entspricht der Spalte `Payment SumUp` im Export Accounting:
+alle Kartenzahlungen (83.00) abzüglich der ganzen Kommission (1.26).
+
+.10000 Kassenguthaben
+[cols="3,>1,3,>1"]
+|===
+2+^h| Soll 2+^h| Haben
+| Café bar (30200) | 20.00 | Auszahlung Kooperation (20121) | 30.00
+| Kooperation bar (20121) | 15.00 | |
+h| Total h| 35.00 h| Total h| 30.00
+|===
+
+Der Saldo von 5.00 entspricht der Spalte `Total Cash Debit` im Export Accounting.
+Das Trinkgeld bar (1.00) und die Barentnahme für das Trinkgeld mit Karte (2.00) sind darin nicht enthalten.

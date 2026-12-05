@@ -1,6 +1,7 @@
 = Export Accounting
 
 Der Export Accounting liefert der Buchhaltung die nötigen Angaben pro Monat.
+Die Geschäftsfälle hinter den Buchungen sind in der xref:../buchungslogik.adoc[Buchungslogik] erklärt.
 
 Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:details.adoc[Export Details]):
 

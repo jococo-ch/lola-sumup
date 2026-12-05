@@ -16,6 +16,7 @@ https://github.com/jococo-ch/lola.git
 
 == Dokumente
 
+* xref:buchungslogik.adoc[Buchungslogik]: die Geschäftsfälle als Buchungssätze und T-Konten
 * xref:versions.adoc[Versionen und SumUp-Berichtsformate]
 * xref:prepare.adoc[Schritt 1: Vorbereiten (`prepare`)]
 * xref:export.adoc[Schritt 2: Exportieren (`export`)]

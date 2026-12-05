@@ -260,7 +260,7 @@ This applies to figures copied from older text as much as to new ones.
 |---|---|
 | Heuristic, constraint, input format | `docs/prepare.adoc` |
 | Export column or formula | The matching `docs/reports/*.adoc` |
-| Account, posting or balance check | `docs/reports/accounting.adoc`, `docs/reports/banana.adoc` |
+| Account, posting or balance check | `docs/reports/accounting.adoc`, `docs/reports/banana.adoc`, `docs/buchungslogik.adoc` (including its worked examples) |
 | Adaptation to a new SumUp report format | `docs/versions.adoc` |
 | CLI arguments or help text | `docs/index.adoc` (CLI section), `docs/prepare.adoc`, `docs/export.adoc` |
 | The window | `docs/window.adoc` |
