@@ -14,7 +14,7 @@ serde = { version = "1.0", features = ["derive"] }
 chrono= { version = "0.4", features = ["serde"] }
 strum = { version = "0.28" }
 strum_macros = { version = "0.28" }
-calamine = { version = "0.38", features = ["chrono"] }
+calamine = { version = "0.39", features = ["chrono"] }
 rust_xlsxwriter = { version = "0.105", features = ["chrono", "enhanced_autofit"] }
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "accesskit", "clipboard"] }
 rfd = "0.18"
