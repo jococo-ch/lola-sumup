@@ -1,0 +1,93 @@
+= The prepare step
+
+The `lola-sumup prepare` command works as follows:
+
+----
+Prepares an enriched intermediate file from the original sumup sales report CSV and transaction report CSV
+
+Usage: lola-sumup prepare [OPTIONS] --sales-report <SALES_REPORT> --transaction-report <TRANSACTION_REPORT> <MONTH>
+
+Arguments:
+  <MONTH>  the month for which transactions are to be processed (<yyyymm>, e.g. 202404)
+
+Options:
+  -s, --sales-report <SALES_REPORT>              the sales-report to process
+  -t, --transaction-report <TRANSACTION_REPORT>  the transaction-report to process
+  -o, --output-dir <OUTPUT_DIR>                  the directory to write to, defaults to the current directory
+  -h, --help                                     Print help
+  -V, --version                                  Print version
+----
+
+It produces a file named e.g. `intermediate_202604_20260503142215.xlsx`,
+where `202604` is the processed month with the timestamp indicating when the process was executed
+(03. May 2026 14:22:15).
+
+[#expected-input-files]
+== Expected input files
+
+* The sales report is separated by comma, the transaction report by semicolon.
+* The two reports are matched by `Transaktionsnummer` (sales report) and `Referenz` (transaction report).
+* `Zeitstempel` of the transaction report is in UTC and is converted to local time (`Europe/Zurich`). The sales report is in local time.
+* Only non-cash rows with `Transaktionsart` `Zahlung` are used from the transaction report. Cash transactions are derived from the sales report, refunds are recognized by `Typ` in the sales report.
+* The step fails if a successful non-cash transaction is present in only one of the two reports.
+
+[#manual-redaction]
+== Manual redaction of existing transactions
+
+The last four columns of the file are pre-filled using sensible heuristics.
+The derived values may or may not be correct though and can be redacted.
+If modified, ensure certain constraints are met, otherwise the export step fails (see <<constraints>>).
+
+The four columns that may be modified are:
+
+* `Topic`: The main topic of the transaction, one of
+** `MiTi`: Items sold by Mittagstisch. Automatically assigned if the transaction occurred before 14:15 (except on week-ends) - or before change of shift if typed as "SCHICHTWECHSEL". Also applies on Mondays up to 18:00.
+Items of category "Mittagstisch" are `MiTi` at any time. The other items of a transaction containing such an item are `MiTi` as well where they would otherwise be `Cafe`, so that a menu typed after the change of shift takes the items sold with it along.
+** `Cafe`: Items sold by LoLa Café. Automatically assigned if the transaction occurred between 14:15 (or after SCHICHTWECHSEL) and 18:00 - except on Mondays -  or before 18:00 on week-ends).
+** `Verm`: Items sold by Renters of the rooms.
+** `SoFe`: Items sold in context of the summer party ("Sommer-Fest").
+** `Deposit`: Key deposit.
+** `Rental`: Rental fee.
+** `Culture`: Items sold in context of cultural events (cooperations).
+Automatically assigned if the transaction occurred after 18:00 (or before 06:00)
+** `Packaging`: Sold re-usable packaging for dishes.
+* `Owner`: Only relevant for two topics - must be empty for all other topics:
+** `MiTi`: `LoLa` (LoLa beverages and food from LoLa, sold by Mittagstisch) or `MiTi` (for menus produced and sold by Mittagstisch)
+** `Culture`: `LoLa` (LoLa beverages and food from LoLa, sold by cooperation partners) or `PaidOut` (for menus produced and sold by the partners)
+* `Purpose`: `Consumption` or `Tip` (the former is also used for Topics `Deposit`, `Rental`, `Culture`, or `SoFe`)
+* `Comment`: Empty, can be manually filled to keep some context
+
+[#artificial-transactions]
+== Adding artificial transactions for Cash payments that were not entered into SumUp
+
+It is also possible to add lines to capture transactions that were not entered into the SumUp System.
+
+If you do so, ensure some fields are filled correctly, and some fields are left blank. I.e.
+
+* `Account`: Provide an email address that clearly identifies who created the "artificial" transaction
+* `Date`
+* `Time`: Best guess
+* `Type`: "Sales"
+* `Transaction ID`: Leave blank
+* `Payment Method`: `Cash` (as `Card` would never be missing in the SumUp Transactions)
+* `Quantity`: Best guess
+* `Description`: Best effort - ideally copy one of the existing descriptions to be precise
+* `Currency`: "CHF"
+* `Price (Gross)`: The paid amount
+* `Price (Net)`: Copy of the previous value in `Price (Gross)`
+* `Commission`: 0 (it's a cash payment)
+* `Topic`: See list of Topics above
+* `Owner`: `MiTi` or `LoLa` if the topic is `MiTi`, `LoLa` or `PaidOut` if the topic is `Culture`. Blank for all other topics
+* `Purpose`: Likely `Consumption` unless it's a tip
+* `Comment`: Provide some reference for later audit as to why the transaction is artificially created (e.g. reference to email)
+
+[#constraints]
+== Constraints for manual redactions
+
+For all items (existing SumUp transactions and artificially added transactions), it must be true that:
+
+* `Payment Method`, `Topic` and `Purpose` contain valid values
+* `Owner` contains either valid values or is empty
+* for `Topic` `MiTi`: `Owner` must be either `MiTi` or `LoLa`
+* for `Topic` `Culture`: `Owner` must be either `LoLa` or `PaidOut`
+* for any other `Topic`: `Owner` must be blank

@@ -1,0 +1,50 @@
+= The window
+
+`lola-sumup` without arguments opens a window (in German) offering both steps. It runs on Linux and macOS.
+
+* `Arbeitsordner`: The directory the reports are expected in and all files are written to. The last one selected is restored at the next start if it still exists.
+* `1. Vorbereiten`: The prepare step. The month is preset to the previous month. The months from January 2023 up to the current one can be selected. Both reports are preset from the `Arbeitsordner`, see below.
+* `2. Exportieren`: The export step. The intermediate file is preset once it has been created, or from the `Arbeitsordner`, see below. The month is derived from its file name.
+* `Öffnen`: Opens the intermediate file or a report with the default program of the operating system. Only available if the file exists.
+
+Messages, warnings and errors are shown in the lower part of the window. Closing the window while a step is running
+lets that step complete first.
+
+Both reports and the intermediate file are looked up when the window starts and whenever the month or the `Arbeitsordner` changes. Subdirectories are not searched.
+Of the files covering days of the selected month only, the most recently modified one is taken, whatever follows the part shown here
+(upper and lower case do not matter). If there is none, the field is left empty.
+
+* Sales report: `Verkaufsbericht-2026-11-01_2026-11-30*.csv`
+* Transaction report: `20261101-20261130-*transactions-report*.csv`
+* Intermediate file: `intermediate_202611*.xlsx` (upper and lower case matter)
+
+Once a report has been selected or typed in, both reports are kept and stored in the settings together with the month.
+They are restored at the next start, unless the preset month is a different one. Changing the month or the `Arbeitsordner`
+drops them and looks up the reports again. A stored report that does not exist anymore is looked up as well.
+
+The reports written by the last export are stored in the settings together with the month and offered again at the next start,
+as far as they still exist and unless the preset month is a different one. Starting another export or changing the month
+or the `Arbeitsordner` drops them. A report without any rows is not written.
+
+If no export of the month is stored, the reports of the newest one in the `Arbeitsordner` are offered. The exports are told apart by the
+timestamp in the file names (`<report>_202611_20261201_215628.xlsx`), so reports of different exports are never mixed.
+
+Reports are not offered once the intermediate file has been modified after they were exported, as they no longer reflect it.
+The modification time of the intermediate file is compared with the timestamp in the report's file name, or the report's own modification time
+if its name has none. The window checks this at the start and every second while it is open, so editing the intermediate file in
+LibreOffice or Excel, or creating a new one, empties the reports, and the settings forget them.
+
+If the intermediate file belongs to another month than the one selected, the window points it out, and exporting warns about it.
+The export uses the month of the intermediate file.
+
+Exporting warns if the intermediate file seems to be open in LibreOffice or Excel, as changes not saved are missing in the export.
+The warning is based on their lock files, which may be left over after a crash.
+
+On macOS, the intermediate file should not be edited in Numbers: it does not save xlsx files directly, but needs an export as Excel file.
+
+The size of the window is stored in the settings whenever it has been resized, unless it is maximized or in full screen mode.
+
+The settings are stored in `lola-sumup/settings.toml` within the configuration directory of the user:
+`$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS.
+
+On Linux, the file dialogs need an XDG desktop portal or `zenity`. Without either, the paths can be typed in.

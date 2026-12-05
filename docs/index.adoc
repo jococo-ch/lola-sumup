@@ -1,0 +1,55 @@
+= lola-sumup Documentation
+
+The cli application `lola-sumup` is used in the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
+
+It involves two steps, available as subcommands and through a window, used in the preparation of the monthly closing process: `prepare` and `export`.
+
+The `prepare` subcommand parses two SumUp extracts with monthly data and creates an intermediate file,
+an Excel file combining data from both reports, enriched with three columns `Topic`, `Owner`, and `Purpose`.
+The user may redact the content of those three columns, as the simple heuristics may not get it right
+out of the box.
+
+The (potentially redacted) intermediate file is consumed by the second `export` step.
+It generates five different exports from it, dedicated to different purposes in the context of LoLa's
+monthly closing process.
+
+Note: The program also included a third subcommand `close`. It was moved to a dedicated repository though:
+https://github.com/jococo-ch/lola.git
+
+== Documents
+
+* xref:versions.adoc[Versions and SumUp report formats]
+* xref:prepare.adoc[The prepare step]
+* xref:export.adoc[The export step]
+* xref:window.adoc[The window]
+* Exports
+** xref:reports/mittagstisch.adoc[Mittagstisch]
+** xref:reports/belegskontrolle.adoc[Reconciliation (Belegskontrolle)]
+** xref:reports/accounting.adoc[Accounting]
+** xref:reports/banana.adoc[Banana]
+** xref:reports/details.adoc[Details]
+* xref:development.adoc[Development]
+
+[#cli]
+== CLI
+
+Without any arguments, `lola-sumup` opens xref:window.adoc[a window] offering both steps. Use `lola-sumup --help` to show the help.
+
+For use on the command line, it has two subcommands:
+
+----
+A cli program to create LoLa specific exports from monthly SumUp reports
+
+Usage: lola-sumup [COMMAND]
+
+Commands:
+  prepare  Prepares an enriched intermediate file from the original `SumUp` sales report CSV and transaction report CSV
+  export   Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Without a command, a window is opened to run both steps.
+----

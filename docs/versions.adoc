@@ -1,0 +1,17 @@
+= Versions - mostly related to changes in the SumUp exports
+
+In some months, the format of the sumup sales reports has changed.
+lola-sumup has been adapted in a non-backwards-compatible way.
+
+[cols="1,4",options="header"]
+|===
+| Version | Sumup-exports
+| 0.1.0   | Up to April 2024
+| 0.2.0   | As of May 2024 - working with CSV files for intermediate and exports
+| 0.3.0   | As of September 2025 - working with XLSX files for intermediate and exports
+| 0.4.0   | As of December 2025 - Switching from Topic Culture/PaidOut to Topic Culture with Owners LoLa/PaidOut
+| 0.4.1   | As of March 2026 - working with new sales report columns Category and SKU
+| 0.4.10  | As of April 2026 - with renamed columns Kategorie and Artikelnummer
+| 0.5.2   | As of September 2026 - with new format of sumup transaction report
+| 0.5.4   | As of November 2026 - with new format of sumup transaction report (semicolon separated, timestamps in UTC, including cash)
+|===

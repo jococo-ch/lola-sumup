@@ -1,0 +1,52 @@
+= Accounting Report
+
+The purpose of the accounting export is to provide the relevant information on a monthly level to the bookkeeper.
+
+The columns of the resulting accounting.xlsx file are defined as follows:
+
+* `Date`: [`Date`]
+* `Payment SumUp`: Total Net Income plus tips paid via Card. Daily payment by SumUp (next business day) [`Net Card Total` + `Tips_Card`]. Will be posted `10110/10920`, but based on Account Statement, not this report.
+* `Total Cash Debit`: Total daily cash debit [`Gross Cash` - `MiTi_Cash` - `Culture (PaidOut) Total`]
+* `Total Card Debit`: Total daily card debit [`Gross_Card_LoLa` + `Tips_Card` - `MiTi_Tips_Card`]
+* `10000/23050`: Total Cash Income Key Deposit [`Deposit_Cash`]
+* `10000/30200`: Total Cash Income Cafe [`Cafe_Cash`]
+* `10000/30700`: Total Cash Income Food Rentals [`Verm_Cash`] (LoLa Food sold by renters)
+* `10000/30810`: Total Cash Income summer party [`SoFe_Cash`] (LoLa Food sold during summer party)
+* `10000/31000`: Total Cash Income Rental Fee [`Rental_Cash`] (fees for renting the rooms)
+* `10000/32000`: Total Cash Income Cultural Payments [`Culture (LoLa) Cash`]
+* `10000/46000`: Total Cash Cost Reduction on Material Cost [`Packaging_Cash`]
+* `10000/20121`: Total Gross Payments Cash to external parties [`Culture (PaidOut) Cash`]
+* `10920/20121`: Total Gross Payments Card to external parties [`Culture (PaidOut) Card`]
+* `20121/10000`: Total Gross Payments Cash and Card paid out in cash to external parties [`Culture (PaidOut) Total`]
+* `10920/23050`: Total Gross Payments Card Key Deposit [`Deposit_Card`]
+* `10920/30200`: Total Gross Payments Card Cafe [`Cafe_Card`]
+* `10920/30700`: Total Gross Payments Card Rentals [`Verm_Card`] (LoLa Food sold by renters)
+* `10920/30810`: Total Gross Payments Card summer party [`SoFe_Card`] (LoLa Food sold during summer party)
+* `10920/31000`: Total Gross Payments Card Rental Fee [`Rental_Card`] (fees for renting the rooms)
+* `10920/32000`: Total Gross Payments Card Cultural Payments [`Culture (PaidOut) Card`]
+* `10920/46000`: Total Gross Payments Card Reduction on Material Cost [`Packaging_Card`]
+* `10920/20051`: Net Card income + tips (card) Mittagstisch [`Net Card MiTi` + `MiTi_Tips_Card`]
+* `10920/10910`: Tips LoLa paid via Card [`Tips_Card` - `MiTi_Tips_Card`]
+* `68450/10920`: Commission for Café, Vermietung, summer party, Deposit, Rental, Cultural Payments, i.e. w/o Mittagstisch [`Commission LoLa`]
+* `59991/20051`: LoLa sponsored reductions (`Sponsored Reductions`)
+* `59991/20120`: LoLa sponsored meals for stagiaire (`Total Praktikum`)
+* `20051/10930`: Amount LoLa owes to Mittagstisch (`Debt to MiTi`)
+* `20051/30500`: Income LoLa from MiTi selling LoLa [`Gross MiTi (LoLa)` - `Contribution MiTi` = `Income LoLa MiTi`]
+* `10930/10100`: Payment to Mittagstisch (`Debt to MiTi` or `20051/10930`) - posting date according to the actual payment
+
+The first three columns after the date do not require postings.
+They serve consolidation purposes:
+
+* `Payment SumUp` has to match the bank statement showing the daily SumUp payments
+(which are posted on our account with a delay of one or more days).
+* `Total Cash Debit` and `Total Card Debit` helps to reconcile the cash account ledger ("Kassendokument").
+Please note that those two columns potentially aggregate multiple entries in the cash account ledger for each day.
+
+[#transitory-accounts]
+== Checks on the transitory accounts
+
+Where the absolute net sum for the transitory accounts must not be > 0.05, i.e.:
+
+* for `10920`: abs(`10920/30200` + `10920/30700` + `10920/30810` + `10920/23050` + `10920/46000` + `10920/31000` + `10920/32000` +`10920/20051` + `10920/20121` + `10920/10910` - `Payment SumUp` - `68450/10920`) < 0.05
+* for `20051`: abs(`10920/20051` - `20051/10930` - `20051/30200` + `59991/20051`) < 0.05
+* for `20121`: abs(`10000/20121` + `10920/20121` - `20121/10000`) < 0.05

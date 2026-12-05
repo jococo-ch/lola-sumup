@@ -1,0 +1,34 @@
+= Mittagstisch Report
+
+The purpose of the Mittagstisch export is to provide the relevant financial information to the Mittagstisch team.
+
+The columns of the resulting file are defined as follows:
+
+* Generic columns
+** `Datum`: [`Date`]
+* Count of Menus
+** `Hauptgang`: Number of regular meals per day [`MealCount_Regular`]
+** `Reduziert`: Number of regular meals per day [`MealCount_Reduced` + `MealCount_Praktikum`]
+** `Kind`: Number of children meals per day [`MealCount_Children`]
+* Income by ownership (MiTi or LoLa):
+** `Küche`: Gross income from menus [`Gross MiTi (MiTi)`]
+** `Total Bar`: Gross income from selling LoLa items (Bar) [`Gross MiTi (LoLa)`]
+** `Anteil LoLa`: Gross income LoLa from MiTi selling LoLa items
+** `Anteil MiTi`: Gross income MiTi from selling LoLa items
+* Gross totals by payment method, differentiating income and tips:
+** `Einnahmen barz.`: Income and Tips paid in Cash [`MiTi_Cash` + `MiTi_Tips_Cash`]
+** `davon TG barz.`: Total Tips paid in cash [`MiTi_Tips_Cash`]
+** `Einnahmen Karte`: Income and Tips paid by Card [`MiTi_Card` + `MiTi_Tips_Card`]
+** `davon TG Karte`: Total Tips paid by card [`MiTi_Tips_Card`]
+** `Total Einnahmen (oT)`: Total payments (Cash + Card - w/o Tips) [`MiTi Total`]
+* Net totals:
+** `Kommission Bar`: Commission for LoLa payments [`LoLa_Commission_MiTi`]
+** `Netto Bar`: Net Income for selling LoLa items [`Total Bar` - `Kommission Bar`]
+** `Karte MiTi`: Gross income from menus paid by card (not including tips) [`Gross MiTi (MiTi) Card`]
+** `Kommission MiTi`: Commission on `Gross Card MiTi` (including commission on tips) [`MiTi_Commission`]
+** `Netto Karte MiTi`: Net income from menus paid by card [`Net MiTi (MiTi) Card`]
+* Netting with LoLa
+** `Net Total Karte`: Net card payments concerning Mittagstisch (Sales from meals, tips, sales of LoLa goods paid via card) [`Net Payment SumUp MiTi`]
+** `Verkauf LoLa (80%)` 80% of net sales lola goods [-`Net MiTi (LoLA) - Share LoLa`]
+** `Gesponsort` LoLa sponsored reductions (2.00 per Meal) [`Sponsored Reductions`]
+** `Überweisung`: Net Payment LoLa to Mittagstisch [`Debt to MiTi`]

@@ -1,0 +1,17 @@
+= Banana Export
+
+The purpose of the banana export is to provide a copy/paste template with the monthly sumup postings.
+It is basically a different view on the monthly summary line of the xref:accounting.adoc[accounting report] (a pivot view).
+One can copy the cells and simply paste them into the ledger of the banana accounting software.
+
+The columns in the banana.xlsx spreadsheet are:
+
+* `Datum`: The last day of the month
+* `Beleg`: Empty placeholder column
+* `Beschreibung`: The posting description, always starting with "SU " (for SumUp)
+* `KtSoll`: The Debit account number
+* `KtHaben`: The Credit account number
+* `Anzahl`: Empty placeholder column
+* `Einheit`: Empty placeholder column
+* `Preis/Einheit`: Empty placeholder column
+* `Betrag CHF`: The posting amount
