@@ -7,10 +7,11 @@ use polars::frame::DataFrame;
 use polars::io::SerReader;
 use polars::prelude::*;
 use polars::series::Series;
-use polars_excel_writer::PolarsExcelWriter;
+use rust_xlsxwriter::Workbook;
 use serde::{Deserialize, Serialize};
 use strum_macros::{Display, EnumIter, EnumString};
 
+use crate::excel::write_dataframe;
 use crate::report_log::{first_empty_sheet, per_sheet_phrase, sheets_phrase};
 
 /// Processes the sumup input files (sales-report and transaction report) to produce an intermediate file.
@@ -38,14 +39,10 @@ pub fn prepare(
         return Ok(());
     }
 
-    let mut excel_writer = PolarsExcelWriter::new();
-    excel_writer.set_worksheet_name(month)?;
-    excel_writer.set_autofit(true);
-    excel_writer.set_column_format("Date", "dd.mm.YYYY");
-    excel_writer.set_dtype_float_format("#,##0.00");
-    excel_writer.set_freeze_panes(1, 2);
-    excel_writer.write_dataframe(&df)?;
-    excel_writer.save(output_path)?;
+    let mut workbook = Workbook::new();
+    let worksheet = workbook.add_worksheet().set_name(month)?;
+    write_dataframe(&df, worksheet, 1, 2)?;
+    workbook.save(output_path)?;
 
     log(intermediate_written_message(output_path, &sheets));
     Ok(())
