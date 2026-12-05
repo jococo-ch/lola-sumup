@@ -8,7 +8,7 @@ Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:d
 ** `Datum`: [`Date`]
 * Anzahl Menüs
 ** `Hauptgang`: Anzahl reguläre Menüs pro Tag [`MealCount_Regular`]
-** `Reduziert`: Anzahl reguläre Menüs pro Tag [`MealCount_Reduced` + `MealCount_Praktikum`]
+** `Reduziert`: Anzahl reduzierte Menüs und Menüs für Praktikant:innen pro Tag [`MealCount_Reduced` + `MealCount_Praktikum`]
 ** `Kind`: Anzahl Kindermenüs pro Tag [`MealCount_Children`]
 * Einnahmen nach Owner (MiTi oder LoLa):
 ** `Küche`: Bruttoeinnahmen aus Menüs [`Gross MiTi (MiTi)`]
@@ -30,5 +30,5 @@ Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:d
 * Abrechnung mit dem LoLa
 ** `Net Total Karte`: Nettozahlungen mit Karte für den Mittagstisch (Menüs, Trinkgeld, LoLa-Artikel) [`Net Payment SumUp MiTi`]
 ** `Verkauf LoLa (80%)`: 80 % der Nettoeinnahmen aus LoLa-Artikeln [-`Net MiTi (LoLA) - Share LoLa`]
-** `Gesponsort`: Vom LoLa gesponserte Reduktionen (2.00 pro Menü) [`Sponsored Reductions`]
+** `Gesponsort`: Vom LoLa gesponserte Reduktionen (2.00 pro reduziertem Menü und Menü für Praktikant:innen) [`Sponsored Reductions`]
 ** `Überweisung`: Betrag, den das LoLa dem Mittagstisch überweist [`Debt to MiTi`]

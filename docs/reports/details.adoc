@@ -11,11 +11,11 @@ Die Spalten der Datei (in eckigen Klammern die Formel):
 * Allgemein:
 ** `Date`: Kalenderdatum
 * Zusammenfassung
-** `SU Cash`: Total Einnahmen bar [`Sumup Cash`] oder [`Gross Cash` + `Tips_Cash`]
-** `SU Card`: Total Bruttoeinnahmen Karte [`Sumup Card`] oder [`Gross Card` + `Tips_Card`]
-** `SU Total`: [`Sumup Total`] oder [`Gross Total` + `Tips Total`] oder [`SumUp Cash` + `SumUp Card`]
+** `SU Cash`: Total Einnahmen bar [`SumUp Cash`] oder [`Gross Cash` + `Tips_Cash`]
+** `SU Card`: Total Bruttoeinnahmen Karte [`SumUp Card`] oder [`Gross Card` + `Tips_Card`]
+** `SU Total`: [`SumUp Total`] oder [`Gross Total` + `Tips Total`] oder [`SumUp Cash` + `SumUp Card`]
 ** `SU Tips`: [`Tips Total`] oder [`Tips_Cash` + `Tips_Card`]
-* Bruttowerte der Konsumation nach Topic (ohne Abzug der Kommission), nach Zahlungsart getrennt
+* Bruttowerte der Konsumation nach Topic (ohne Abzug der Kommission, ohne Trinkgeld), nach Zahlungsart getrennt
 ** `MiTi_Cash`: Bruttoeinnahmen Mittagstisch bar (inklusive LoLa-Getränke)
 ** `MiTi_Card`: Bruttoeinnahmen Mittagstisch Karte (inklusive LoLa-Getränke)
 ** `MiTi Total`: Total Bruttoeinnahmen Mittagstisch (inklusive LoLa-Getränke) [`MiTi_Cash` + `MiTi_Card`], auch [`Gross MiTi (MiTi)` + `Gross MiTi (LoLa)`]
@@ -34,9 +34,9 @@ Die Spalten der Datei (in eckigen Klammern die Formel):
 ** `Verm_Cash`: Bruttoeinnahmen Vermietung bar
 ** `Verm_Card`: Bruttoeinnahmen Vermietung Karte
 ** `Verm Total`: Total Bruttoeinnahmen Vermietung [`Verm_Cash` + `Verm_Card`]
-** `Packaging_Cash`: Bruttoeinnahmen Schlüsseldepot bar
-** `Packaging_Card`: Bruttoeinnahmen Schlüsseldepot Karte
-** `Packaging Total`: Total Bruttoeinnahmen Schlüsseldepot [`Packaging_Cash` + `Packaging_Card`]
+** `Packaging_Cash`: Bruttoeinnahmen Mehrweggeschirr bar
+** `Packaging_Card`: Bruttoeinnahmen Mehrweggeschirr Karte
+** `Packaging Total`: Total Bruttoeinnahmen Mehrweggeschirr [`Packaging_Cash` + `Packaging_Card`]
 ** `Deposit_Cash`: Bruttoeinnahmen Schlüsseldepot bar
 ** `Deposit_Card`: Bruttoeinnahmen Schlüsseldepot Karte
 ** `Deposit Total`: Total Bruttoeinnahmen Schlüsseldepot [`Deposit_Cash` + `Deposit_Card`]
@@ -60,12 +60,12 @@ Die Spalten der Datei (in eckigen Klammern die Formel):
 ** `Gross Card MiTi`: Bruttoeinnahmen Mittagstisch Karte [`MiTi_Card`] (inklusive LoLa-Getränke)
 ** `MiTi_Commission`: Kartenkommission Mittagstisch (Menüs und Trinkgeld, nicht aber LoLa-Getränke)
 ** `Net Card MiTi`: Nettoeinnahmen Mittagstisch Karte [`Gross Card MiTi` - `MiTi_Commission`]: Kommission auf Menüs und Trinkgeld abgezogen, Verkauf von Getränken noch enthalten
-** `Gross Card LoLa`: Bruttoeinnahmen LoLa Karte (Café, Vermietung, Sommerfest, Schlüsseldepot, Raummiete, Kultur) [`Cafe_Card` + `Verm_Card` + `SoFe_Card` + `Deposit_Card` + `Rental_Card` + `Culture_Card`]
-** `LoLa_Commission`: Kartenkommission LoLa (nicht Mittagstisch, aber inklusive Kommission auf Artikeln, die der Mittagstisch verkauft)
+** `Gross Card LoLa`: Bruttoeinnahmen LoLa Karte (Café, Vermietung, Sommerfest, Schlüsseldepot, Mehrweggeschirr, Raummiete, Kultur) [`Gross Card` - `MiTi_Card`]
+** `LoLa_Commission`: Kartenkommission, die das LoLa trägt: auf allen Topics ausser Mittagstisch (inklusive Trinkgeld und Kooperationen) und auf LoLa-Artikeln, die der Mittagstisch verkauft
 ** `LoLa_Commission_MiTi`: Kartenkommission nur auf LoLa-Artikeln, die der Mittagstisch verkauft, also nicht Café oder Vermietung
-** `Net Card LoLa`: Nettoeinnahmen LoLa Karte (Café und Vermietung) [`Gross Card LoLa` - `LoLa_Commission`]
-** `Gross Card Total`: Bruttoeinnahmen Karte (Mittagstisch, Café, Vermietung) [`Gross Card MiTi` + `Gross Card LoLa`]
-** `Total Commission`: Total Kartenkommission (Mittagstisch, Café, Vermietung) [`MiTi_Commission` + `LoLa_Commission`]
+** `Net Card LoLa`: Nettoeinnahmen Karte aller Topics ausser Mittagstisch [`Gross Card LoLa` - `LoLa_Commission`]
+** `Gross Card Total`: Bruttoeinnahmen Karte aller Topics [`Gross Card MiTi` + `Gross Card LoLa`]
+** `Total Commission`: Total Kartenkommission aller Topics [`MiTi_Commission` + `LoLa_Commission`]
 ** `Net Card Total`: Total Nettoeinnahmen Karte [`Gross Card Total` - `Total Commission`]
 ** `Net Payment SumUp MiTi`: Total Nettogutschrift SumUp für den Mittagstisch (Menüs, Trinkgeld, LoLa-Artikel mit Karte) [`MiTi_Card` + `MiTi_Tips_Card` - `MiTi_Total_Commission`]
 * Trinkgeld nach Topic:
@@ -82,7 +82,7 @@ Die Spalten der Datei (in eckigen Klammern die Formel):
 ** `Net MiTi (MiTi) Card`: Nettoeinnahmen Mittagstisch aus Menüs mit Karte [`Gross MiTi (MiTi) Card` - `MiTi_Commission`]
 ** `Net MiTi (LoLa)`: Nettoeinnahmen Mittagstisch aus LoLa-Artikeln [`Gross MiTi (LoLa)` - `LoLa_Commission_MiTi`]
 ** `Contribution MiTi`: Anteil Mittagstisch am Verkauf von LoLa-Artikeln [20% * `Net MiTi (LoLa)`]
-** `Net MiTi (LoLa) - Share LoLa`: 80 % der Nettoeinnahmen Mittagstisch aus LoLa-Artikeln [`Net MiTi (LoLa)` * 0.8]
+** `Net MiTi (LoLA) - Share LoLa`: 80 % der Nettoeinnahmen Mittagstisch aus LoLa-Artikeln [`Net MiTi (LoLa)` * 0.8]
 ** `Sponsored Reductions`: Vom LoLa gesponserte Reduktionen [2 * (`MealCount_Reduced` + `MealCount_Praktikum`)]
 ** `Debt to MiTi`: Betrag, den das LoLa dem Mittagstisch auszahlt [`Net Payment SumUp MiTi` - `Net MiTi (LoLA) - Share LoLa` + `Sponsored Reductions`]
 ** `Income LoLa MiTi`: Einnahmen LoLa aus LoLa-Artikeln, die der Mittagstisch verkauft [`Gross MiTi (LoLa)` - `Contribution MiTi`]
