@@ -1,19 +1,16 @@
-= Reconciliation (Belegskontrolle) Report
+= Export Belegskontrolle
 
-The purpose of the reconciliation export is to quickly reconcile
-the current state of the data from the intermediate file against
-the collected daily slips ("Tagesbelege"). Thus days are easily
-identified where special attention is required (e.g. applying
-corrections to the intermediate file).
+Mit dem Export Belegskontrolle lässt sich der aktuelle Stand der Zwischendatei rasch
+mit den gesammelten Tagesbelegen abgleichen. So fallen die Tage auf, die genauer angeschaut
+werden müssen, z. B. um die Zwischendatei zu korrigieren.
 
-The columns of the resulting file are defined as follows:
+Die Spalten der Datei (in eckigen Klammern die Spalte aus dem xref:details.adoc[Export Details]):
 
-* Generic columns
-** `Datum`: [`Date`]
-** `Cafe Cash`: Cash income Cafe [`Cafe_Cash`]
-** `Cafe Card`: Card income Cafe [`Cafe_Card`]
-** `Cafe Tips`: Tips Cafe [`Cafe_Tips`]
-** `Culture Cash`: Cash income Culture [`Culture_Cash`]
-** `Culture Card`: Card income Culture [`Culture_Card`]
-** `Culture Tips`: Tips Culture [`Culture_Tips`]
-** `PaidOut`: Total PaidOut for Culture (to Kooperationspartner) [`Culture (PaidOut) Total`]
+* `Datum`: [`Date`]
+* `Cafe Cash`: Einnahmen Café bar [`Cafe_Cash`]
+* `Cafe Card`: Einnahmen Café Karte [`Cafe_Card`]
+* `Cafe Tips`: Trinkgeld Café [`Cafe_Tips`]
+* `Culture Cash`: Einnahmen Kultur bar [`Culture_Cash`]
+* `Culture Card`: Einnahmen Kultur Karte [`Culture_Card`]
+* `Culture Tips`: Trinkgeld Kultur [`Culture_Tips`]
+* `PaidOut`: Total an Kooperationspartner auszuzahlen [`Culture (PaidOut) Total`]

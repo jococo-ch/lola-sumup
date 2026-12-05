@@ -1,6 +1,6 @@
-= The export step
+= Schritt 2: Exportieren (`export`)
 
-The `lola-sumup export` command:
+Der Befehl `lola-sumup export`:
 
 ----
 Consumes the (potentially redacted) intermediate file and exports to different special purpose Excel files
@@ -16,13 +16,13 @@ Options:
   -V, --version                  Print version
 ----
 
-It produces five exports in Excel format (with month and execution timestamp in the file name accordingly):
+Er erzeugt fünf Exporte im Excel-Format, mit Monat und Zeitpunkt der Ausführung im Dateinamen:
 
-* `accounting_202604_20260503142503.xlsx` (xref:reports/accounting.adoc[description])
-* `banana_202604_20260503142503.xlsx` (xref:reports/banana.adoc[description])
-* `belegskontrolle_202604_20260503142503.xlsx` (xref:reports/belegskontrolle.adoc[description])
-* `mittagstisch_202604_20260503142503.xlsx` (xref:reports/mittagstisch.adoc[description])
-* `details_202604_20260503142503.xlsx` (xref:reports/details.adoc[description])
+* `accounting_202604_20260503142503.xlsx` (xref:reports/accounting.adoc[Beschreibung])
+* `banana_202604_20260503142503.xlsx` (xref:reports/banana.adoc[Beschreibung])
+* `belegskontrolle_202604_20260503142503.xlsx` (xref:reports/belegskontrolle.adoc[Beschreibung])
+* `mittagstisch_202604_20260503142503.xlsx` (xref:reports/mittagstisch.adoc[Beschreibung])
+* `details_202604_20260503142503.xlsx` (xref:reports/details.adoc[Beschreibung])
 
-Each of the exports contains a main worksheet with the export and in addition a second sheet "transaktionen"
-listing the underlying transactions from the intermediate file.
+Jeder Export enthält ein Arbeitsblatt mit dem Export selbst und ein zweites Blatt "transaktionen"
+mit den zugrundeliegenden Transaktionen aus der Zwischendatei.

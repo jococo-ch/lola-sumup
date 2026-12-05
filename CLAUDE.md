@@ -133,7 +133,10 @@ table and tests change with it.
 - Data processing uses polars lazy expressions. Reuse the helpers in
   `export_details.rs` before writing a new aggregation.
 - Console output for the user is **German** (`report_log.rs`). Identifiers,
-  comments, doc comments and the README are English.
+  comments, doc comments, the README and `docs/development.adoc` are English.
+- Documentation of business logic and of what users see is **German**: every
+  document in `docs/` except `development.adoc`. Column names, account numbers
+  and CLI help stay as the program writes them.
 
 ### Tests
 

@@ -1,6 +1,6 @@
-= The prepare step
+= Schritt 1: Vorbereiten (`prepare`)
 
-The `lola-sumup prepare` command works as follows:
+Der Befehl `lola-sumup prepare`:
 
 ----
 Prepares an enriched intermediate file from the original sumup sales report CSV and transaction report CSV
@@ -18,76 +18,76 @@ Options:
   -V, --version                                  Print version
 ----
 
-It produces a file named e.g. `intermediate_202604_20260503142215.xlsx`,
-where `202604` is the processed month with the timestamp indicating when the process was executed
-(03. May 2026 14:22:15).
+Er erzeugt eine Zwischendatei mit einem Namen wie `intermediate_202604_20260503142215.xlsx`.
+`202604` ist der verarbeitete Monat, der Zeitstempel gibt an, wann der Schritt ausgeführt wurde
+(03. Mai 2026, 14:22:15).
 
 [#expected-input-files]
-== Expected input files
+== Erwartete Eingabedateien
 
-* The sales report is separated by comma, the transaction report by semicolon.
-* The two reports are matched by `Transaktionsnummer` (sales report) and `Referenz` (transaction report).
-* `Zeitstempel` of the transaction report is in UTC and is converted to local time (`Europe/Zurich`). The sales report is in local time.
-* Only non-cash rows with `Transaktionsart` `Zahlung` are used from the transaction report. Cash transactions are derived from the sales report, refunds are recognized by `Typ` in the sales report.
-* The step fails if a successful non-cash transaction is present in only one of the two reports.
+* Der Verkaufsbericht ist durch Kommas getrennt, der Transaktionsbericht durch Semikolons.
+* Die beiden Berichte werden über `Transaktionsnummer` (Verkaufsbericht) und `Referenz` (Transaktionsbericht) zusammengeführt.
+* Der `Zeitstempel` des Transaktionsberichts ist in UTC und wird in Lokalzeit (`Europe/Zurich`) umgerechnet. Der Verkaufsbericht ist in Lokalzeit.
+* Aus dem Transaktionsbericht werden nur Zeilen ohne Barzahlung mit `Transaktionsart` `Zahlung` verwendet. Barzahlungen werden aus dem Verkaufsbericht übernommen, Rückerstattungen werden am `Typ` im Verkaufsbericht erkannt.
+* Der Schritt bricht ab, wenn eine erfolgreiche Zahlung ohne Bargeld nur in einem der beiden Berichte vorkommt.
 
 [#manual-redaction]
-== Manual redaction of existing transactions
+== Bestehende Transaktionen von Hand korrigieren
 
-The last four columns of the file are pre-filled using sensible heuristics.
-The derived values may or may not be correct though and can be redacted.
-If modified, ensure certain constraints are met, otherwise the export step fails (see <<constraints>>).
+Die letzten vier Spalten der Zwischendatei werden nach Regeln vorbelegt.
+Die Werte können falsch sein und dürfen korrigiert werden.
+Dabei müssen die <<constraints,Regeln für Korrekturen>> eingehalten werden, sonst bricht der Export ab.
 
-The four columns that may be modified are:
+Die vier Spalten, die geändert werden dürfen:
 
-* `Topic`: The main topic of the transaction, one of
-** `MiTi`: Items sold by Mittagstisch. Automatically assigned if the transaction occurred before 14:15 (except on week-ends) - or before change of shift if typed as "SCHICHTWECHSEL". Also applies on Mondays up to 18:00.
-Items of category "Mittagstisch" are `MiTi` at any time. The other items of a transaction containing such an item are `MiTi` as well where they would otherwise be `Cafe`, so that a menu typed after the change of shift takes the items sold with it along.
-** `Cafe`: Items sold by LoLa Café. Automatically assigned if the transaction occurred between 14:15 (or after SCHICHTWECHSEL) and 18:00 - except on Mondays -  or before 18:00 on week-ends).
-** `Verm`: Items sold by Renters of the rooms.
-** `SoFe`: Items sold in context of the summer party ("Sommer-Fest").
-** `Deposit`: Key deposit.
-** `Rental`: Rental fee.
-** `Culture`: Items sold in context of cultural events (cooperations).
-Automatically assigned if the transaction occurred after 18:00 (or before 06:00)
-** `Packaging`: Sold re-usable packaging for dishes.
-* `Owner`: Only relevant for two topics - must be empty for all other topics:
-** `MiTi`: `LoLa` (LoLa beverages and food from LoLa, sold by Mittagstisch) or `MiTi` (for menus produced and sold by Mittagstisch)
-** `Culture`: `LoLa` (LoLa beverages and food from LoLa, sold by cooperation partners) or `PaidOut` (for menus produced and sold by the partners)
-* `Purpose`: `Consumption` or `Tip` (the former is also used for Topics `Deposit`, `Rental`, `Culture`, or `SoFe`)
-* `Comment`: Empty, can be manually filled to keep some context
+* `Topic`: Das Thema der Transaktion, eines von
+** `MiTi`: Verkäufe des Mittagstischs. Wird automatisch gesetzt, wenn die Transaktion vor 14:15 stattfand (ausser am Wochenende), oder vor dem Schichtwechsel, wenn dieser als "SCHICHTWECHSEL" erfasst wurde. Am Montag gilt es bis 18:00.
+Artikel der Kategorie "Mittagstisch" sind immer `MiTi`. Die übrigen Artikel einer Transaktion mit einem solchen Artikel sind ebenfalls `MiTi`, wo sie sonst `Cafe` wären. So nimmt ein Menü, das nach dem Schichtwechsel erfasst wurde, die mitverkauften Artikel mit.
+** `Cafe`: Verkäufe des LoLa-Cafés. Wird automatisch gesetzt, wenn die Transaktion zwischen 14:15 (oder nach dem SCHICHTWECHSEL) und 18:00 stattfand, ausser am Montag, oder am Wochenende vor 18:00.
+** `Verm`: Verkäufe von Mieter:innen der Räume.
+** `SoFe`: Verkäufe am Sommerfest.
+** `Deposit`: Schlüsseldepot.
+** `Rental`: Raummiete.
+** `Culture`: Verkäufe an kulturellen Anlässen (Kooperationen).
+Wird automatisch gesetzt, wenn die Transaktion nach 18:00 (oder vor 06:00) stattfand.
+** `Packaging`: Verkauf von Mehrweggeschirr.
+* `Owner`: Nur für zwei Topics relevant, bei allen anderen muss die Spalte leer sein:
+** `MiTi`: `LoLa` (Getränke und Esswaren des LoLa, die der Mittagstisch verkauft) oder `MiTi` (Menüs, die der Mittagstisch selbst kocht und verkauft)
+** `Culture`: `LoLa` (Getränke und Esswaren des LoLa, die Kooperationspartner verkaufen) oder `PaidOut` (Menüs, die die Partner selbst herstellen und verkaufen)
+* `Purpose`: `Consumption` oder `Tip` (Ersteres gilt auch für die Topics `Deposit`, `Rental`, `Culture` und `SoFe`)
+* `Comment`: Leer, kann von Hand ausgefüllt werden, um den Zusammenhang festzuhalten
 
 [#artificial-transactions]
-== Adding artificial transactions for Cash payments that were not entered into SumUp
+== Barzahlungen nachtragen, die nicht in SumUp erfasst wurden
 
-It is also possible to add lines to capture transactions that were not entered into the SumUp System.
+Transaktionen, die nicht in SumUp erfasst wurden, können als zusätzliche Zeilen nachgetragen werden.
 
-If you do so, ensure some fields are filled correctly, and some fields are left blank. I.e.
+Dabei sind die Felder wie folgt zu füllen oder leer zu lassen:
 
-* `Account`: Provide an email address that clearly identifies who created the "artificial" transaction
+* `Account`: Eine E-Mail-Adresse, die eindeutig zeigt, wer die Zeile nachgetragen hat
 * `Date`
-* `Time`: Best guess
+* `Time`: Bestmöglich geschätzt
 * `Type`: "Sales"
-* `Transaction ID`: Leave blank
-* `Payment Method`: `Cash` (as `Card` would never be missing in the SumUp Transactions)
-* `Quantity`: Best guess
-* `Description`: Best effort - ideally copy one of the existing descriptions to be precise
+* `Transaction ID`: Leer lassen
+* `Payment Method`: `Cash` (Kartenzahlungen fehlen in SumUp nie)
+* `Quantity`: Bestmöglich geschätzt
+* `Description`: Möglichst genau, am besten eine bestehende Beschreibung kopieren
 * `Currency`: "CHF"
-* `Price (Gross)`: The paid amount
-* `Price (Net)`: Copy of the previous value in `Price (Gross)`
-* `Commission`: 0 (it's a cash payment)
-* `Topic`: See list of Topics above
-* `Owner`: `MiTi` or `LoLa` if the topic is `MiTi`, `LoLa` or `PaidOut` if the topic is `Culture`. Blank for all other topics
-* `Purpose`: Likely `Consumption` unless it's a tip
-* `Comment`: Provide some reference for later audit as to why the transaction is artificially created (e.g. reference to email)
+* `Price (Gross)`: Der bezahlte Betrag
+* `Price (Net)`: Derselbe Wert wie in `Price (Gross)`
+* `Commission`: 0 (Barzahlung)
+* `Topic`: Siehe die Liste der Topics oben
+* `Owner`: `MiTi` oder `LoLa` beim Topic `MiTi`, `LoLa` oder `PaidOut` beim Topic `Culture`, sonst leer
+* `Purpose`: Meist `Consumption`, ausser es ist ein Trinkgeld
+* `Comment`: Ein Hinweis für die spätere Prüfung, warum die Zeile nachgetragen wurde (z. B. Verweis auf eine E-Mail)
 
 [#constraints]
-== Constraints for manual redactions
+== Regeln für Korrekturen
 
-For all items (existing SumUp transactions and artificially added transactions), it must be true that:
+Für alle Zeilen, aus SumUp wie nachgetragen, muss gelten:
 
-* `Payment Method`, `Topic` and `Purpose` contain valid values
-* `Owner` contains either valid values or is empty
-* for `Topic` `MiTi`: `Owner` must be either `MiTi` or `LoLa`
-* for `Topic` `Culture`: `Owner` must be either `LoLa` or `PaidOut`
-* for any other `Topic`: `Owner` must be blank
+* `Payment Method`, `Topic` und `Purpose` enthalten gültige Werte
+* `Owner` enthält einen gültigen Wert oder ist leer
+* beim `Topic` `MiTi` ist `Owner` entweder `MiTi` oder `LoLa`
+* beim `Topic` `Culture` ist `Owner` entweder `LoLa` oder `PaidOut`
+* bei allen anderen Topics ist `Owner` leer

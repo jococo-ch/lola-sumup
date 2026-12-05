@@ -1,41 +1,39 @@
-= lola-sumup Documentation
+= lola-sumup Dokumentation
 
-The cli application `lola-sumup` is used in the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
+`lola-sumup` wird im Monatsabschluss des Quartiertreffpunkts LoLa in Basel eingesetzt.
 
-It involves two steps, available as subcommands and through a window, used in the preparation of the monthly closing process: `prepare` and `export`.
+Der Ablauf besteht aus zwei Schritten, die als Befehle auf der Kommandozeile und in einem Fenster zur Verfügung stehen: `prepare` und `export`.
 
-The `prepare` subcommand parses two SumUp extracts with monthly data and creates an intermediate file,
-an Excel file combining data from both reports, enriched with three columns `Topic`, `Owner`, and `Purpose`.
-The user may redact the content of those three columns, as the simple heuristics may not get it right
-out of the box.
+Der Schritt `prepare` liest die beiden SumUp-Berichte eines Monats ein und erstellt daraus eine Zwischendatei.
+Diese Excel-Datei vereint die Daten beider Berichte und ergänzt sie um die Spalten `Topic`, `Owner` und `Purpose`.
+Die Spalten werden mit einfachen Regeln vorbelegt, die nicht immer richtig liegen. Sie können deshalb von Hand korrigiert werden.
 
-The (potentially redacted) intermediate file is consumed by the second `export` step.
-It generates five different exports from it, dedicated to different purposes in the context of LoLa's
-monthly closing process.
+Der Schritt `export` liest die (allenfalls korrigierte) Zwischendatei und erzeugt daraus fünf Exporte
+für verschiedene Zwecke im Monatsabschluss des LoLa.
 
-Note: The program also included a third subcommand `close`. It was moved to a dedicated repository though:
+Hinweis: Früher gab es einen dritten Befehl `close`. Er wurde in ein eigenes Repository verschoben:
 https://github.com/jococo-ch/lola.git
 
-== Documents
+== Dokumente
 
-* xref:versions.adoc[Versions and SumUp report formats]
-* xref:prepare.adoc[The prepare step]
-* xref:export.adoc[The export step]
-* xref:window.adoc[The window]
-* Exports
+* xref:versions.adoc[Versionen und SumUp-Berichtsformate]
+* xref:prepare.adoc[Schritt 1: Vorbereiten (`prepare`)]
+* xref:export.adoc[Schritt 2: Exportieren (`export`)]
+* xref:window.adoc[Das Fenster]
+* Exporte
 ** xref:reports/mittagstisch.adoc[Mittagstisch]
-** xref:reports/belegskontrolle.adoc[Reconciliation (Belegskontrolle)]
+** xref:reports/belegskontrolle.adoc[Belegskontrolle]
 ** xref:reports/accounting.adoc[Accounting]
 ** xref:reports/banana.adoc[Banana]
 ** xref:reports/details.adoc[Details]
-* xref:development.adoc[Development]
+* xref:development.adoc[Development] (English, for developers)
 
 [#cli]
-== CLI
+== Kommandozeile
 
-Without any arguments, `lola-sumup` opens xref:window.adoc[a window] offering both steps. Use `lola-sumup --help` to show the help.
+Ohne Argumente öffnet `lola-sumup` xref:window.adoc[ein Fenster] mit beiden Schritten. `lola-sumup --help` zeigt die Hilfe.
 
-For use on the command line, it has two subcommands:
+Auf der Kommandozeile gibt es zwei Befehle:
 
 ----
 A cli program to create LoLa specific exports from monthly SumUp reports
