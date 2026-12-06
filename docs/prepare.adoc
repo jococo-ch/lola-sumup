@@ -18,68 +18,62 @@ Options:
   -V, --version                                  Print version
 ----
 
-Er erzeugt eine Zwischendatei mit einem Namen wie `intermediate_202604_20260503142215.xlsx`.
-`202604` ist der verarbeitete Monat, der Zeitstempel gibt an, wann der Schritt ausgeführt wurde
-(03. Mai 2026, 14:22:15).
+Er erzeugt eine Zwischendatei wie `intermediate_202604_20260503142215.xlsx`:
+Monat `202604`, ausgeführt am 3. Mai 2026 um 14:22:15.
 
 [#expected-input-files]
 == Erwartete Eingabedateien
 
 * Der Verkaufsbericht ist durch Kommas getrennt, der Transaktionsbericht durch Semikolons.
-* Die beiden Berichte werden über `Transaktionsnummer` (Verkaufsbericht) und `Referenz` (Transaktionsbericht) zusammengeführt.
-* Der `Zeitstempel` des Transaktionsberichts ist in UTC und wird in Lokalzeit (`Europe/Zurich`) umgerechnet. Der Verkaufsbericht ist in Lokalzeit.
-* Aus dem Transaktionsbericht werden nur Zeilen ohne Barzahlung mit `Transaktionsart` `Zahlung` verwendet. Barzahlungen werden aus dem Verkaufsbericht übernommen, Rückerstattungen werden am `Typ` im Verkaufsbericht erkannt.
+* Die Berichte werden über `Transaktionsnummer` (Verkaufsbericht) und `Referenz` (Transaktionsbericht) zusammengeführt.
+* Der `Zeitstempel` des Transaktionsberichts wird von UTC in Lokalzeit (`Europe/Zurich`) umgerechnet. Der Verkaufsbericht ist bereits in Lokalzeit.
+* Aus dem Transaktionsbericht werden nur Zeilen ohne Barzahlung mit `Transaktionsart` `Zahlung` verwendet.
+Barzahlungen kommen aus dem Verkaufsbericht, Rückerstattungen werden an dessen Spalte `Typ` erkannt.
 * Der Schritt bricht ab, wenn eine erfolgreiche Zahlung ohne Bargeld nur in einem der beiden Berichte vorkommt.
 
 [#manual-redaction]
 == Bestehende Transaktionen von Hand korrigieren
 
-Die letzten vier Spalten der Zwischendatei werden nach Regeln vorbelegt.
-Die Werte können falsch sein und dürfen korrigiert werden.
-Dabei müssen die <<constraints,Regeln für Korrekturen>> eingehalten werden, sonst bricht der Export ab.
+Die letzten vier Spalten der Zwischendatei sind nach Regeln vorbelegt und dürfen korrigiert werden.
+Verletzt eine Korrektur die <<constraints,Regeln für Korrekturen>>, bricht der Export ab.
 
-Die vier Spalten, die geändert werden dürfen:
-
-* `Topic`: Das Thema der Transaktion, eines von
-** `MiTi`: Verkäufe des Mittagstischs. Wird automatisch gesetzt, wenn die Transaktion vor 14:15 stattfand (ausser am Wochenende), oder vor dem Schichtwechsel, wenn dieser als "SCHICHTWECHSEL" erfasst wurde. Am Montag gilt es bis 18:00.
-Artikel der Kategorie "Mittagstisch" sind immer `MiTi`. Die übrigen Artikel einer Transaktion mit einem solchen Artikel sind ebenfalls `MiTi`, wo sie sonst `Cafe` wären. So nimmt ein Menü, das nach dem Schichtwechsel erfasst wurde, die mitverkauften Artikel mit.
-** `Cafe`: Verkäufe des LoLa-Cafés. Wird automatisch gesetzt, wenn die Transaktion zwischen 14:15 (oder nach dem SCHICHTWECHSEL) und 18:00 stattfand, ausser am Montag, oder am Wochenende vor 18:00.
+* `Topic`: Das Thema der Transaktion. Vorbelegt nach Kategorie und Beschreibung, sonst nach Wochentag und Uhrzeit. Eines von
+** `MiTi`: Verkäufe des Mittagstischs. Vorbelegt von Montag bis Freitag bis zum Schichtwechsel, wenn dieser als "SCHICHTWECHSEL" erfasst wurde, sonst bis 14:15. Am Montag bis 18:00.
+Artikel der Kategorie "Mittagstisch" sind immer `MiTi`, ebenso die übrigen Artikel derselben Transaktion, die sonst `Cafe` wären.
+** `Cafe`: Verkäufe des LoLa-Cafés. Vorbelegt von Dienstag bis Freitag nach dem Schichtwechsel (sonst nach 14:15) bis 18:00.
 ** `Verm`: Verkäufe von Mieter:innen der Räume.
 ** `SoFe`: Verkäufe am Sommerfest.
 ** `Deposit`: Schlüsseldepot.
-** `Rental`: Raummiete.
-** `Culture`: Verkäufe an kulturellen Anlässen (Kooperationen).
-Wird automatisch gesetzt, wenn die Transaktion nach 18:00 (oder vor 06:00) stattfand.
-** `Packaging`: Verkauf von Mehrweggeschirr.
-* `Owner`: Nur für zwei Topics relevant, bei allen anderen muss die Spalte leer sein:
+** `Rental`: Raummiete. Vorbelegt bei der Beschreibung "Miete".
+** `Culture`: Verkäufe an kulturellen Anlässen (Kooperationen). Vorbelegt bei einer Kategorie mit " (PO)", einer Beschreibung, die mit "Kerze" beginnt,
+sowie ab 18:00, vor 06:00 und am Wochenende.
+** `Packaging`: Verkauf von Mehrweggeschirr. Vorbelegt bei einer Beschreibung, die mit "Recircle Tupper Depot" beginnt.
+* `Owner`: Nur bei zwei Topics, sonst leer:
 ** `MiTi`: `LoLa` (Getränke und Esswaren des LoLa, die der Mittagstisch verkauft) oder `MiTi` (Menüs, die der Mittagstisch selbst kocht und verkauft)
 ** `Culture`: `LoLa` (Getränke und Esswaren des LoLa, die Kooperationspartner verkaufen) oder `PaidOut` (Menüs, die die Partner selbst herstellen und verkaufen)
-* `Purpose`: `Consumption` oder `Tip` (Ersteres gilt auch für die Topics `Deposit`, `Rental`, `Culture` und `SoFe`)
-* `Comment`: Leer, kann von Hand ausgefüllt werden, um den Zusammenhang festzuhalten
+* `Purpose`: `Tip` für Trinkgeld, sonst `Consumption`, auch bei Topics wie `Deposit` oder `Rental`, die keine Konsumation sind.
+Vorbelegt mit `Tip`, wenn die Beschreibung "Trinkgeld" enthält.
+* `Comment`: Leer, für eigene Notizen zum Zusammenhang
 
 [#artificial-transactions]
 == Barzahlungen nachtragen, die nicht in SumUp erfasst wurden
 
-Transaktionen, die nicht in SumUp erfasst wurden, können als zusätzliche Zeilen nachgetragen werden.
+Fehlende Barzahlungen können als zusätzliche Zeilen nachgetragen werden:
 
-Dabei sind die Felder wie folgt zu füllen oder leer zu lassen:
-
-* `Account`: Eine E-Mail-Adresse, die eindeutig zeigt, wer die Zeile nachgetragen hat
+* `Account`: Eine E-Mail-Adresse, die zeigt, wer die Zeile nachgetragen hat
 * `Date`
 * `Time`: Bestmöglich geschätzt
 * `Type`: "Sales"
-* `Transaction ID`: Leer lassen
+* `Transaction ID`: Leer
 * `Payment Method`: `Cash` (Kartenzahlungen fehlen in SumUp nie)
 * `Quantity`: Bestmöglich geschätzt
 * `Description`: Möglichst genau, am besten eine bestehende Beschreibung kopieren
 * `Currency`: "CHF"
 * `Price (Gross)`: Der bezahlte Betrag
-* `Price (Net)`: Derselbe Wert wie in `Price (Gross)`
-* `Commission`: 0 (Barzahlung)
-* `Topic`: Siehe die Liste der Topics oben
-* `Owner`: `MiTi` oder `LoLa` beim Topic `MiTi`, `LoLa` oder `PaidOut` beim Topic `Culture`, sonst leer
-* `Purpose`: Meist `Consumption`, ausser es ist ein Trinkgeld
-* `Comment`: Ein Hinweis für die spätere Prüfung, warum die Zeile nachgetragen wurde (z. B. Verweis auf eine E-Mail)
+* `Price (Net)`: Derselbe Wert wie `Price (Gross)`
+* `Commission`: 0
+* `Topic`, `Owner`, `Purpose`: Wie oben
+* `Comment`: Warum die Zeile nachgetragen wurde, für die spätere Prüfung (z. B. Verweis auf eine E-Mail)
 
 [#constraints]
 == Regeln für Korrekturen

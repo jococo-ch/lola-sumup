@@ -1,18 +1,13 @@
 = lola-sumup Dokumentation
 
 `lola-sumup` wird im Monatsabschluss des Quartiertreffpunkts LoLa in Basel eingesetzt.
+Es arbeitet in zwei Schritten, `prepare` und `export`, auf der Kommandozeile oder in einem Fenster.
 
-Der Ablauf besteht aus zwei Schritten, die als Befehle auf der Kommandozeile und in einem Fenster zur Verfügung stehen: `prepare` und `export`.
+`prepare` liest die beiden SumUp-Berichte eines Monats ein und vereint sie in einer Zwischendatei (Excel).
+Diese ergänzt die Spalten `Topic`, `Owner` und `Purpose`. Einfache Regeln belegen sie vor.
+Da die Regeln nicht immer richtig liegen, lassen sich die Werte von Hand korrigieren.
 
-Der Schritt `prepare` liest die beiden SumUp-Berichte eines Monats ein und erstellt daraus eine Zwischendatei.
-Diese Excel-Datei vereint die Daten beider Berichte und ergänzt sie um die Spalten `Topic`, `Owner` und `Purpose`.
-Die Spalten werden mit einfachen Regeln vorbelegt, die nicht immer richtig liegen. Sie können deshalb von Hand korrigiert werden.
-
-Der Schritt `export` liest die (allenfalls korrigierte) Zwischendatei und erzeugt daraus fünf Exporte
-für verschiedene Zwecke im Monatsabschluss des LoLa.
-
-Hinweis: Früher gab es einen dritten Befehl `close`. Er wurde in ein eigenes Repository verschoben:
-https://github.com/jococo-ch/lola.git
+`export` erzeugt aus der (allenfalls korrigierten) Zwischendatei fünf Exporte für den Monatsabschluss.
 
 == Dokumente
 
@@ -32,9 +27,7 @@ https://github.com/jococo-ch/lola.git
 [#cli]
 == Kommandozeile
 
-Ohne Argumente öffnet `lola-sumup` xref:window.adoc[ein Fenster] mit beiden Schritten. `lola-sumup --help` zeigt die Hilfe.
-
-Auf der Kommandozeile gibt es zwei Befehle:
+Ohne Argumente öffnet `lola-sumup` xref:window.adoc[das Fenster]. `lola-sumup --help` zeigt:
 
 ----
 A cli program to create LoLa specific exports from monthly SumUp reports

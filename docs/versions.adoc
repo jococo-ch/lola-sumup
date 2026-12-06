@@ -1,8 +1,7 @@
 = Versionen und SumUp-Berichtsformate
 
-SumUp hat das Format seiner Berichte mehrmals geändert.
-`lola-sumup` wurde jeweils angepasst, ohne die älteren Formate weiter zu unterstützen.
-Für die Berichte eines Monats ist deshalb die passende Version zu verwenden.
+SumUp hat das Format seiner Berichte mehrmals geändert. `lola-sumup` unterstützt jeweils nur das neuste Format.
+Für ältere Berichte ist die passende Version zu verwenden.
 
 [cols="1,4",options="header"]
 |===

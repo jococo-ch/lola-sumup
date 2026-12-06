@@ -1,14 +1,14 @@
 = Export Accounting
 
-Der Export Accounting liefert der Buchhaltung die nötigen Angaben pro Monat.
-Seit der xref:banana.adoc[Export Banana] die Buchungen zum Einfügen per Copy/Paste in Banana bereitstellt, hat er an Bedeutung verloren.
-Der Export Banana baut aber auf der Monatstotal-Zeile dieses Exports auf, und die <<transitory-accounts,Prüfung der Durchlaufkonten>> ist hier beschrieben.
-Die Geschäftsfälle hinter den Buchungen sind in der xref:../buchungslogik.adoc[Buchungslogik] erklärt.
+Der Export Accounting liefert der Buchhaltung die Angaben pro Monat.
+Seit der xref:banana.adoc[Export Banana] die Buchungen per Copy/Paste in Banana bringt, hat er an Bedeutung verloren.
+Der Export Banana baut aber auf seiner Monatstotal-Zeile auf, und hier ist die <<transitory-accounts,Prüfung der Durchlaufkonten>> beschrieben.
+Die Geschäftsfälle erklärt die xref:../buchungslogik.adoc[Buchungslogik].
 
 Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:details.adoc[Export Details]):
 
 * `Date`: [`Date`]
-* `Payment SumUp`: Nettoeinnahmen und Trinkgeld mit Karte. Tägliche Gutschrift von SumUp (am nächsten Werktag) [`Net Card Total` + `Tips_Card`]. Wird `10110/10920` gebucht, aber nach dem Kontoauszug, nicht nach diesem Export.
+* `Payment SumUp`: Gutschrift von SumUp, Nettoeinnahmen und Trinkgeld mit Karte [`Net Card Total` + `Tips_Card`]
 * `Total Cash Debit`: Total Bareingang pro Tag [`Gross Cash` - `MiTi_Cash` - `Culture (PaidOut) Total`]
 * `Total Card Debit`: Total Karteneingang pro Tag [`Gross Card LoLa` + `Tips_Card` - `MiTi_Tips_Card`]
 * `10000/23050`: Schlüsseldepot bar [`Deposit_Cash`]
@@ -30,20 +30,17 @@ Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:d
 * `10920/46000`: Mehrweggeschirr Karte, Minderung des Materialaufwands [`Packaging_Card`]
 * `10920/20051`: Nettoeinnahmen und Trinkgeld mit Karte Mittagstisch [`Net Card MiTi` + `MiTi_Tips_Card`]
 * `10920/10910`: Trinkgeld LoLa mit Karte [`Tips_Card` - `MiTi_Tips_Card`]
-* `68450/10920`: Kartenkommission, die das LoLa trägt: auf allen Topics ausser Mittagstisch (inklusive Trinkgeld und Kooperationen) und auf LoLa-Artikeln, die der Mittagstisch verkauft [`LoLa_Commission`]
+* `68450/10920`: Kartenkommission, die das LoLa trägt: alle Topics ausser Mittagstisch (inklusive Trinkgeld und Kooperationen) sowie LoLa-Artikel, die der Mittagstisch verkauft [`LoLa_Commission`]
 * `59991/20051`: Vom LoLa gesponserte Reduktionen [`Sponsored Reductions`]
 * `59991/20120`: Vom LoLa übernommene Menüs für Praktikant:innen [`Total Praktikum`]
 * `20051/10930`: Betrag, den das LoLa dem Mittagstisch schuldet [`Debt to MiTi`]
 * `20051/30500`: Einnahmen LoLa aus LoLa-Artikeln, die der Mittagstisch verkauft [`Gross MiTi (LoLa)` - `Contribution MiTi` = `Income LoLa MiTi`]
 * `10930/10100`: Überweisung an den Mittagstisch [`Debt to MiTi`, wie `20051/10930`], gebucht mit dem Datum der tatsächlichen Zahlung
 
-Die ersten drei Spalten nach dem Datum werden nicht gebucht.
-Sie dienen dem Abgleich:
+Die ersten drei Spalten nach dem Datum werden nicht gebucht, sie dienen dem Abgleich:
 
-* `Payment SumUp` muss mit dem Kontoauszug übereinstimmen, auf dem die täglichen SumUp-Gutschriften erscheinen
-(sie kommen einen oder mehrere Tage später auf unser Konto).
-* `Total Cash Debit` und `Total Card Debit` helfen beim Abgleich mit dem Kassendokument.
-Die beiden Spalten können pro Tag mehrere Einträge im Kassendokument zusammenfassen.
+* `Payment SumUp` mit dem Kontoauszug. Die Gutschriften kommen einen oder mehrere Tage später und werden danach gebucht (`10110/10920`).
+* `Total Cash Debit` und `Total Card Debit` mit dem Kassendokument, das pro Tag mehrere Einträge haben kann.
 
 [#transitory-accounts]
 == Prüfung der Durchlaufkonten
@@ -56,9 +53,9 @@ Der auf Rappen gerundete Saldo der Durchlaufkonten darf an keinem Tag betragsmä
 
 Ist die Bedingung an einem Tag verletzt, bricht der Export ab.
 
-Für `10920` und `20121` gilt dieselbe Bedingung auch für das Monatstotal.
-Die beiden Salden setzen sich nur aus Summen und Differenzen von Rappenbeträgen zusammen und sind darum an jedem Tag genau 0.
+Für `10920` und `20121` gilt sie auch im Monatstotal.
+Ihre Salden bestehen nur aus Summen und Differenzen von Rappenbeträgen und sind darum an jedem Tag genau 0.
 
 Für `20051` gilt sie im Monatstotal nicht.
-Wegen der Aufteilung 80/20 kann der Saldo an einem Tag um einen Rappen von 0 abweichen, und diese Rappen summieren sich über den Monat.
-Der Saldo des Monatstotals wird mit einer xref:banana.adoc#rundungskorrektur[Rundungskorrektur] im Export Banana ausgeglichen.
+Wegen der Aufteilung 80/20 kann der Saldo pro Tag um einen Rappen abweichen, und diese Rappen summieren sich über den Monat.
+Der Export Banana gleicht sie mit einer xref:banana.adoc#rundungskorrektur[Rundungskorrektur] aus.

@@ -8,28 +8,25 @@ ifdef::env-github[]
 :warning-caption: :warning:
 endif::[]
 
-Der Export Banana ist eine Vorlage zum Kopieren der monatlichen SumUp-Buchungen.
-Er zeigt im Wesentlichen die Monatstotal-Zeile des xref:accounting.adoc[Exports Accounting] in einer anderen Sicht (pivotiert).
-Die Zellen lassen sich kopieren und direkt ins Journal der Buchhaltungssoftware Banana einfügen.
+Der Export Banana enthält die monatlichen SumUp-Buchungen zum Kopieren in die Buchhaltungssoftware Banana.
+Er zeigt im Wesentlichen die Monatstotal-Zeile des xref:accounting.adoc[Exports Accounting], pivotiert zu einer Buchung pro Zeile.
+Buchungen mit dem Betrag 0 fehlen.
 
 Die Spalten der Datei:
 
-* `Datum`: Der letzte Tag des Monats, mit den Ausnahmen unten
-* `Beleg`: Leere Platzhalterspalte
-* `Rechnung`: Leere Platzhalterspalte
-* `Beschreibung`: Der Buchungstext, beginnt bei den Monatstotalen immer mit "SU " (für SumUp)
+* `Datum`: Der letzte Tag des Monats, Ausnahmen siehe <<einzelbuchungen>>
+* `Beleg`: Leer
+* `Rechnung`: Leer
+* `Beschreibung`: Der Buchungstext, bei den Monatstotalen immer mit "SU " (für SumUp) am Anfang
 * `KtSoll`: Das Konto im Soll
 * `KtHaben`: Das Konto im Haben
-* `Anzahl`: Leere Platzhalterspalte
-* `Einheit`: Leere Platzhalterspalte
-* `Preis/Einheit`: Leere Platzhalterspalte
+* `Anzahl`: Leer
+* `Einheit`: Leer
+* `Preis/Einheit`: Leer
 * `Betrag CHF`: Der Betrag der Buchung
 
-TIP: Damit sich die Buchungen per Copy/Paste in die Tabelle `Buchungen` von Banana einfügen lassen, müssen die Spalten des Exports
-den in Banana sichtbaren Spalten entsprechen, in derselben Reihenfolge. Sonst landen die Werte in den falschen Spalten.
-Sollen in Banana standardmässig andere Spalten sichtbar sein, muss der Export entsprechend angepasst werden.
-
-Buchungen mit dem Betrag 0 werden weggelassen.
+TIP: Die Zeilen lassen sich direkt in die Tabelle `Buchungen` von Banana einfügen, wenn dort dieselben Spalten in derselben Reihenfolge sichtbar sind.
+Sonst landen die Werte in den falschen Spalten. Sollen in Banana standardmässig andere Spalten sichtbar sein, muss der Export angepasst werden.
 
 [#einzelbuchungen]
 == Einzelbuchungen statt Monatstotal
@@ -41,16 +38,13 @@ im Soll `10920` bei Kartenzahlung, sonst `10000`.
 * Kooperationen (Owner `PaidOut`): pro Tag eine Buchung je Zahlungsart, `10920/20121` "SU Kooperation Karte" und `10000/20121` "SU Kooperation bar",
 sowie eine Auszahlung `20121/10000` "SU Kooperation Ausbezahlt".
 
-Die Monatstotale mit diesen Konten im Haben fallen dann weg.
-
-Die Überweisung an den Mittagstisch (`10930/10100`) hat kein Datum. Es wird beim Buchen mit dem Datum der tatsächlichen Zahlung ergänzt.
+Die Überweisung an den Mittagstisch (`10930/10100`) hat kein Datum. Es wird beim Buchen mit dem Datum der Zahlung ergänzt.
 
 [#rundungskorrektur]
 == Rundungskorrektur
 
-Weicht der Saldo von `20051` im Monatstotal von 0 ab, enthält der Export auf den letzten Tag des Monats die Buchung
-"SU Rundungskorrektur 20051" über den Betrag der Abweichung:
+Weicht der Saldo von `20051` im Monatstotal von 0 ab, enthält der Export am letzten Tag des Monats die Buchung
+"SU Rundungskorrektur 20051" über die Abweichung:
 `20051/68450`, wenn im Haben von `20051` mehr steht, sonst `68450/20051`.
-Die Korrektur gibt es nur, wenn jeder Tag die xref:accounting.adoc#transitory-accounts[Prüfung der Durchlaufkonten] besteht.
-Sonst bricht der Export ab.
-Die Hintergründe stehen in der xref:../buchungslogik.adoc#rundungskorrektur[Buchungslogik].
+Besteht ein Tag die xref:accounting.adoc#transitory-accounts[Prüfung der Durchlaufkonten] nicht, bricht der Export stattdessen ab.
+Mehr dazu in der xref:../buchungslogik.adoc#rundungskorrektur[Buchungslogik].

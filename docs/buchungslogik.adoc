@@ -2,11 +2,11 @@
 :toc:
 :toc-title: Inhalt
 
-Dieses Dokument erklärt für die Buchhaltung des LoLa, welche Buchungen `lola-sumup` aus den SumUp-Daten ableitet und warum.
-Jeder Geschäftsfall wird als Buchungssatz (Soll an Haben) und mit den betroffenen T-Konten gezeigt.
+Dieses Dokument erklärt für die Buchhaltung des LoLa, welche Buchungen `lola-sumup` aus den SumUp-Daten ableitet und warum,
+jeweils als Buchungssatz (Soll an Haben) und mit den betroffenen T-Konten.
 
-Die Buchungssätze stehen im xref:reports/accounting.adoc[Export Accounting] als Spalten `Soll/Haben` (z. B. `10920/30200`)
-und im xref:reports/banana.adoc[Export Banana] als Zeilen mit `KtSoll` und `KtHaben`, bereit zum Einfügen in Banana.
+Die Buchungssätze stehen im xref:reports/accounting.adoc[Export Accounting] als Spalten (z. B. `10920/30200`)
+und im xref:reports/banana.adoc[Export Banana] als Zeilen, bereit zum Einfügen in Banana.
 
 Die Beträge in den Beispielen sind erfunden, aber mit den Formeln des Programms gerechnet.
 
@@ -42,8 +42,8 @@ Die Beträge in den Beispielen sind erfunden, aber mit den Formeln des Programms
 
 Beträge:: Alle Verkaufsbeträge sind die Beträge, die die Kundschaft bezahlt hat. Die Kartenkommission wird getrennt davon gebucht.
 Barzahlungen:: Gehen direkt auf die Kasse `10000`. Bareinnahmen des Mittagstischs gehören dem Mittagstisch und werden beim LoLa nicht gebucht (siehe <<mittagstisch>>).
-Kartenzahlungen:: Werden brutto auf das Durchlaufkonto `10920` gebucht. SumUp schreibt am nächsten Werktag den Betrag nach Abzug der Kommission auf `10110` gut.
-Die Gutschrift wird nach dem Kontoauszug gebucht (`10110/10920`), die Kommission mit `68450/10920`. Danach ist `10920` ausgeglichen.
+Kartenzahlungen:: Werden brutto auf das Durchlaufkonto `10920` gebucht. SumUp schreibt sie am nächsten Werktag abzüglich Kommission auf `10110` gut.
+Gebucht wird die Gutschrift nach dem Kontoauszug (`10110/10920`), die Kommission mit `68450/10920`. Danach ist `10920` ausgeglichen.
 Trinkgeld bar:: Wird nicht gebucht. Das Personal nimmt es direkt aus der Kasse.
 Buchungsdatum:: Die Buchungen werden als Monatstotal auf den letzten Tag des Monats gebucht. Ausnahmen:
 * Raummiete: eine Buchung pro Transaktion, mit der Beschreibung aus SumUp
@@ -55,8 +55,7 @@ Der Export prüft das, wie im xref:reports/accounting.adoc#transitory-accounts[E
 [#lola-verkaeufe]
 == Verkäufe des LoLa
 
-Für alle Verkäufe, deren Ertrag ganz dem LoLa gehört, gilt dasselbe Muster.
-Nur das Ertragskonto wechselt mit dem Topic.
+Bei allen Verkäufen, deren Ertrag ganz dem LoLa gehört, wechselt nur das Ertragskonto mit dem Topic.
 
 [cols="2,1,2,2",options="header"]
 |===
@@ -71,7 +70,7 @@ Nur das Ertragskonto wechselt mit dem Topic.
 |===
 
 Beim Schlüsseldepot entsteht kein Ertrag, sondern eine Schuld gegenüber der Mieterschaft.
-Die Rückzahlung des Depots nach der Rückgabe des Schlüssels erfasst `lola-sumup` nicht. Sie wird in der Buchhaltung direkt gebucht:
+Die Rückzahlung nach der Schlüsselrückgabe erfasst `lola-sumup` nicht. Sie wird direkt gebucht:
 bar mit `23050/10000`, per Überweisung mit `23050/10100`.
 Beim Mehrweggeschirr mindert der Verkauf den Aufwand auf `46000`.
 
@@ -104,8 +103,8 @@ h| Total h| 30.00 h| Total h| 30.00
 |===
 | Geschäftsfall | Buchung | Bemerkung
 | Trinkgeld LoLa bar | keine | Das Personal nimmt es aus der Kasse.
-| Trinkgeld LoLa Karte | `10920/10910` | Das Personal nimmt den Betrag ebenfalls bar aus der Kasse. Dadurch fehlt bei der Kassenzählung dieser Betrag zusätzlich.
-Die Buchung auf das Kassenkorrekturkonto `10910` gleicht diesen grösseren Fehlbetrag aus. Die Barentnahme selbst ist nicht Teil der Exporte.
+| Trinkgeld LoLa Karte | `10920/10910` | Das Personal nimmt den Betrag ebenfalls bar aus der Kasse, wodurch er bei der Kassenzählung zusätzlich fehlt.
+Die Buchung auf das Kassenkorrekturkonto `10910` gleicht das aus. Die Barentnahme selbst ist nicht Teil der Exporte.
 | Trinkgeld Mittagstisch bar | keine | Gehört dem Mittagstisch.
 | Trinkgeld Mittagstisch Karte | in `10920/20051` | Wird dem Mittagstisch mit der Abrechnung überwiesen, siehe <<mittagstisch>>.
 |===
@@ -127,15 +126,13 @@ Der Ertrag gehört dem Partner. Das LoLa zahlt ihm alles bar aus der Kasse aus, 
 | Barauszahlung an Partner | `20121/10000` | SU Kooperation Ausbezahlt
 |===
 
-Der Partner erhält den vollen Betrag. Die Kartenkommission bleibt beim LoLa (`68450`),
-da es zu aufwendig wäre, sie auf die zahlreichen Kooperationspartner zu verteilen.
-Anders beim Mittagstisch, siehe <<mittagstisch>>.
+Der Partner erhält den vollen Betrag. Die Kartenkommission trägt das LoLa (`68450`),
+da es zu aufwendig wäre, sie auf die vielen Partner zu verteilen (anders als beim <<mittagstisch,Mittagstisch>>).
 
-Die Buchungslogik geht vom häufigen Fall aus, dass der Partner den ganzen Betrag gleich bar mitnimmt,
-und schlägt die Auszahlung `20121/10000` deshalb am Tag des Verkaufs vor.
-Holt der Partner das Geld erst in den Folgetagen ab, ist nur das Buchungsdatum leicht unscharf. Innerhalb des Monats spielt das keine Rolle.
-Wird ausnahmsweise erst im nächsten Monat oder per Zahlungsauftrag statt bar ausbezahlt, braucht es manuelle Buchungen,
-siehe <<kooperation-bank>>.
+Die Buchungslogik geht davon aus, dass der Partner den ganzen Betrag gleich bar mitnimmt,
+und schlägt die Auszahlung `20121/10000` am Tag des Verkaufs vor.
+Holt er das Geld erst in den Folgetagen ab, ist nur das Buchungsdatum leicht unscharf, was innerhalb des Monats keine Rolle spielt.
+Wird erst im nächsten Monat oder per Zahlungsauftrag ausbezahlt, braucht es manuelle Buchungen, siehe <<kooperation-bank>>.
 
 LoLa-Artikel, die an einem Kulturanlass verkauft werden (Owner `LoLa`), sind normale <<lola-verkaeufe,Verkäufe des LoLa>> auf `32000`.
 
@@ -175,7 +172,7 @@ Die Kasse nimmt 20.00 ein und gibt 30.00 aus: Der Partner erhält auch die 10.00
 [#kooperation-bank]
 === Beispiel: Auszahlung per Bank
 
-Erhält der Partner die 30.00 aus dem Beispiel oben nicht bar, sondern per Zahlungsauftrag,
+Erhält der Partner die 30.00 aus dem Beispiel oben per Zahlungsauftrag statt bar,
 liegen sie bei der Kassenzählung noch in der Kasse. Zwei manuelle Buchungen gleichen das aus:
 
 [cols="1,3,1",options="header"]
@@ -186,8 +183,8 @@ liegen sie bei der Kassenzählung noch in der Kasse. Zwei manuelle Buchungen gle
 |===
 
 Der Storno hebt die vorgeschlagene Barauszahlung auf, damit die Kasse mit der Zählung übereinstimmt.
-Bis zur Zahlung zeigt `20121` die Schuld gegenüber dem Partner, danach ist das Konto wieder ausgeglichen.
-Bei einer Barauszahlung erst im nächsten Monat geht es gleich, nur mit `20121/10000` am Tag der Auszahlung.
+Bis zur Zahlung zeigt `20121` die Schuld gegenüber dem Partner.
+Bei einer Barauszahlung im nächsten Monat geht es gleich, mit `20121/10000` am Tag der Auszahlung.
 
 [#mittagstisch]
 == Mittagstisch
@@ -281,10 +278,10 @@ Das sind die Menüs 52.00, das Trinkgeld 1.00 abzüglich Kommission 0.32, die Re
 [#rundungskorrektur]
 == Rundungskorrektur 20051
 
-Die Beträge werden pro Tag auf Rappen gerundet, die Aufteilung 80/20 ebenfalls.
+Die Beträge und die Aufteilung 80/20 werden pro Tag auf Rappen gerundet.
 Dadurch kann `20051` im Monatstotal um wenige Rappen von 0 abweichen.
-Ein Saldo über 0.05 an einem einzelnen Tag ist dagegen kein Rundungsfehler, der Export bricht dann ab, siehe xref:reports/accounting.adoc#transitory-accounts[Prüfung der Durchlaufkonten].
-Der xref:reports/banana.adoc#rundungskorrektur[Export Banana] gleicht diese Differenz auf den letzten Tag des Monats mit `68450` aus, Text "SU Rundungskorrektur 20051":
+Ein Tagessaldo über 0.05 ist dagegen kein Rundungsfehler, der Export bricht dann ab, siehe xref:reports/accounting.adoc#transitory-accounts[Prüfung der Durchlaufkonten].
+Der xref:reports/banana.adoc#rundungskorrektur[Export Banana] gleicht die Differenz am letzten Tag des Monats mit `68450` aus, Text "SU Rundungskorrektur 20051":
 
 * `20051/68450`, wenn im Haben von `20051` mehr steht als im Soll
 * `68450/20051`, wenn im Soll mehr steht

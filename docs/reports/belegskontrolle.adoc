@@ -1,12 +1,12 @@
 = Export Belegskontrolle
 
-Mit dem Export Belegskontrolle lässt sich der aktuelle Stand der Zwischendatei rasch
-mit den gesammelten Tagesbelegen abgleichen. Er zeigt nur die Verkäufe, die nicht den Mittagstisch betreffen:
-das Café und die Abendveranstaltungen (Kultur). Für diese liegt der Buchhaltung jeweils ein physischer Tagesbeleg vor.
+Mit dem Export Belegskontrolle lässt sich die Zwischendatei rasch mit den Tagesbelegen abgleichen.
+Er zeigt nur die Verkäufe ausserhalb des Mittagstischs: Café und Abendveranstaltungen (Kultur).
+Für diese liegt der Buchhaltung je ein physischer Tagesbeleg vor.
 
 Zuerst lassen sich die Belege aussortieren, die genau mit den SumUp-Daten übereinstimmen.
 Übrig bleiben die Tage, die genauer angeschaut werden müssen, z. B. um die Zwischendatei zu korrigieren.
-Wie sich eine Abweichung klären lässt, hängt vom Einzelfall ab. Ein Standardvorgehen gibt es dafür nicht.
+Ein Standardvorgehen dafür gibt es nicht.
 
 Die Spalten der Datei (in eckigen Klammern die Spalte aus dem xref:details.adoc[Export Details]):
 
