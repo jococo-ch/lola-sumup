@@ -1,4 +1,12 @@
 = Export Banana
+:icons: font
+ifdef::env-github[]
+:tip-caption: :bulb:
+:note-caption: :information_source:
+:important-caption: :heavy_exclamation_mark:
+:caution-caption: :fire:
+:warning-caption: :warning:
+endif::[]
 
 Der Export Banana ist eine Vorlage zum Kopieren der monatlichen SumUp-Buchungen.
 Er zeigt im Wesentlichen die Monatstotal-Zeile des xref:accounting.adoc[Exports Accounting] in einer anderen Sicht (pivotiert).
@@ -16,6 +24,10 @@ Die Spalten der Datei:
 * `Einheit`: Leere Platzhalterspalte
 * `Preis/Einheit`: Leere Platzhalterspalte
 * `Betrag CHF`: Der Betrag der Buchung
+
+TIP: Damit sich die Buchungen per Copy/Paste in die Tabelle `Buchungen` von Banana einfügen lassen, müssen die Spalten des Exports
+den in Banana sichtbaren Spalten entsprechen, in derselben Reihenfolge. Sonst landen die Werte in den falschen Spalten.
+Sollen in Banana standardmässig andere Spalten sichtbar sein, muss der Export entsprechend angepasst werden.
 
 Buchungen mit dem Betrag 0 werden weggelassen.
 

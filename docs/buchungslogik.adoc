@@ -71,6 +71,8 @@ Nur das Ertragskonto wechselt mit dem Topic.
 |===
 
 Beim Schlüsseldepot entsteht kein Ertrag, sondern eine Schuld gegenüber der Mieterschaft.
+Die Rückzahlung des Depots nach der Rückgabe des Schlüssels erfasst `lola-sumup` nicht. Sie wird in der Buchhaltung direkt gebucht:
+bar mit `23050/10000`, per Überweisung mit `23050/10100`.
 Beim Mehrweggeschirr mindert der Verkauf den Aufwand auf `46000`.
 
 === Beispiel: Café
@@ -102,7 +104,8 @@ h| Total h| 30.00 h| Total h| 30.00
 |===
 | Geschäftsfall | Buchung | Bemerkung
 | Trinkgeld LoLa bar | keine | Das Personal nimmt es aus der Kasse.
-| Trinkgeld LoLa Karte | `10920/10910` | Das Personal nimmt den Betrag ebenfalls bar aus der Kasse. Die Barentnahme ist nicht Teil der Exporte.
+| Trinkgeld LoLa Karte | `10920/10910` | Das Personal nimmt den Betrag ebenfalls bar aus der Kasse. Dadurch fehlt bei der Kassenzählung dieser Betrag zusätzlich.
+Die Buchung auf das Kassenkorrekturkonto `10910` gleicht diesen grösseren Fehlbetrag aus. Die Barentnahme selbst ist nicht Teil der Exporte.
 | Trinkgeld Mittagstisch bar | keine | Gehört dem Mittagstisch.
 | Trinkgeld Mittagstisch Karte | in `10920/20051` | Wird dem Mittagstisch mit der Abrechnung überwiesen, siehe <<mittagstisch>>.
 |===
@@ -112,9 +115,9 @@ Die Kommission auf Trinkgeld LoLa trägt das LoLa (`68450`), die auf Trinkgeld d
 [#kooperationen]
 == Kooperationen (PaidOut)
 
-An Kulturanlässen verkaufen Kooperationspartner eigene Menüs oder Eintritte über die SumUp-Kasse des LoLa.
+An Kulturanlässen verkaufen Kooperationspartner über die SumUp-Kasse des LoLa Essen, das sie selbst eingekauft und gekocht haben.
 Diese Transaktionen haben das Topic `Culture` und den Owner `PaidOut`.
-Der Ertrag gehört dem Partner. Das LoLa zahlt ihm am selben Tag alles bar aus der Kasse aus, auch was mit Karte bezahlt wurde.
+Der Ertrag gehört dem Partner. Das LoLa zahlt ihm alles bar aus der Kasse aus, auch was mit Karte bezahlt wurde.
 
 [cols="2,1,3",options="header"]
 |===
@@ -128,28 +131,34 @@ Der Partner erhält den vollen Betrag. Die Kartenkommission bleibt beim LoLa (`6
 da es zu aufwendig wäre, sie auf die zahlreichen Kooperationspartner zu verteilen.
 Anders beim Mittagstisch, siehe <<mittagstisch>>.
 
+Die Buchungslogik geht vom häufigen Fall aus, dass der Partner den ganzen Betrag gleich bar mitnimmt,
+und schlägt die Auszahlung `20121/10000` deshalb am Tag des Verkaufs vor.
+Holt der Partner das Geld erst in den Folgetagen ab, ist nur das Buchungsdatum leicht unscharf. Innerhalb des Monats spielt das keine Rolle.
+Wird ausnahmsweise erst im nächsten Monat oder per Zahlungsauftrag statt bar ausbezahlt, braucht es manuelle Buchungen,
+siehe <<kooperation-bank>>.
+
 LoLa-Artikel, die an einem Kulturanlass verkauft werden (Owner `LoLa`), sind normale <<lola-verkaeufe,Verkäufe des LoLa>> auf `32000`.
 
-=== Beispiel: Eintritte eines Kooperationspartners
+=== Beispiel: Essen eines Kooperationspartners
 
-Ein Eintritt zu 15.00 wird bar bezahlt, einer zu 15.00 mit Karte (Kommission 0.23).
+Ein Essen zu 20.00 wird bar bezahlt, ein zweites zu 10.00 mit Karte (Kommission 0.15).
 
 [cols="1,3,1",options="header"]
 |===
 | Soll/Haben | Text | Betrag
-| `10000/20121` | SU Kooperation bar | 15.00
-| `10920/20121` | SU Kooperation Karte | 15.00
+| `10000/20121` | SU Kooperation bar | 20.00
+| `10920/20121` | SU Kooperation Karte | 10.00
 | `20121/10000` | SU Kooperation Ausbezahlt | 30.00
-| `68450/10920` | SU Kartenkommission | 0.23
-| `10110/10920` | Gutschrift SumUp (nach Kontoauszug) | 14.77
+| `68450/10920` | SU Kartenkommission | 0.15
+| `10110/10920` | Gutschrift SumUp (nach Kontoauszug) | 9.85
 |===
 
 .20121 Durchlaufkonto Kooperationen (PO)
 [cols="3,>1,3,>1"]
 |===
 2+^h| Soll 2+^h| Haben
-| Auszahlung bar (10000) | 30.00 | Einnahme bar (10000) | 15.00
-| | | Einnahme Karte (10920) | 15.00
+| Auszahlung bar (10000) | 30.00 | Einnahme bar (10000) | 20.00
+| | | Einnahme Karte (10920) | 10.00
 h| Total h| 30.00 h| Total h| 30.00
 |===
 
@@ -157,11 +166,28 @@ h| Total h| 30.00 h| Total h| 30.00
 [cols="3,>1,3,>1"]
 |===
 2+^h| Soll 2+^h| Haben
-| Einnahme bar (20121) | 15.00 | Auszahlung an Partner (20121) | 30.00
-h| Total h| 15.00 h| Total h| 30.00
+| Einnahme bar (20121) | 20.00 | Auszahlung an Partner (20121) | 30.00
+h| Total h| 20.00 h| Total h| 30.00
 |===
 
-Die Kasse nimmt 15.00 ein und gibt 30.00 aus: Der Partner erhält auch die 15.00, die das LoLa erst mit der SumUp-Gutschrift erhält.
+Die Kasse nimmt 20.00 ein und gibt 30.00 aus: Der Partner erhält auch die 10.00, die das LoLa erst mit der SumUp-Gutschrift erhält.
+
+[#kooperation-bank]
+=== Beispiel: Auszahlung per Bank
+
+Erhält der Partner die 30.00 aus dem Beispiel oben nicht bar, sondern per Zahlungsauftrag,
+liegen sie bei der Kassenzählung noch in der Kasse. Zwei manuelle Buchungen gleichen das aus:
+
+[cols="1,3,1",options="header"]
+|===
+| Soll/Haben | Text | Betrag
+| `10000/20121` | Storno Kooperation Ausbezahlt (am Tag der vorgeschlagenen Auszahlung) | 30.00
+| `20121/10100` | Auszahlung Kooperation per Bank (am Tag der Zahlung) | 30.00
+|===
+
+Der Storno hebt die vorgeschlagene Barauszahlung auf, damit die Kasse mit der Zählung übereinstimmt.
+Bis zur Zahlung zeigt `20121` die Schuld gegenüber dem Partner, danach ist das Konto wieder ausgeglichen.
+Bei einer Barauszahlung erst im nächsten Monat geht es gleich, nur mit `20121/10000` am Tag der Auszahlung.
 
 [#mittagstisch]
 == Mittagstisch
@@ -273,47 +299,47 @@ und einem LoLa-Getränk an einem Kulturanlass (10.00 mit Karte, Kommission 0.15)
 |===
 | Soll/Haben | Text | Betrag
 | `10000/30200` | SU Cafe bar | 20.00
-| `10000/20121` | SU Kooperation bar | 15.00
+| `10000/20121` | SU Kooperation bar | 20.00
 | `20121/10000` | SU Kooperation Ausbezahlt | 30.00
 | `10920/30200` | SU Cafe Karte | 30.00
 | `10920/32000` | SU Kulturverkäufe Karte | 10.00
-| `10920/20121` | SU Kooperation Karte | 15.00
+| `10920/20121` | SU Kooperation Karte | 10.00
 | `10920/20051` | SU Netto-Ertrag + Tips Karte MiTi | 25.68
 | `10920/10910` | SU Tips Karte LoLa | 2.00
-| `68450/10920` | SU Kartenkommission | 0.94
+| `68450/10920` | SU Kartenkommission | 0.86
 | `59991/20051` | SU Preisreduktionen | 2.00
 | `20051/10930` | SU Anteil MiTi | 19.66
 | `20051/30500` | SU Verkäufe Mittagstisch LoLa | 8.02
 | `10930/10100` | SU Überweisung an MiTi | 19.66
-| `10110/10920` | Gutschrift SumUp (nach Kontoauszug, nicht im Export) | 81.74
+| `10110/10920` | Gutschrift SumUp (nach Kontoauszug, nicht im Export) | 76.82
 |===
 
-Die Kommission 0.94 auf `68450` besteht aus Café 0.45, Trinkgeld Café 0.03, Getränk über den Mittagstisch 0.08,
-Getränk am Kulturanlass 0.15 und Kooperation 0.23. Die Kommission des Mittagstischs (0.32) ist in den 25.68 bereits abgezogen.
+Die Kommission 0.86 auf `68450` besteht aus Café 0.45, Trinkgeld Café 0.03, Getränk über den Mittagstisch 0.08,
+Getränk am Kulturanlass 0.15 und Kooperation 0.15. Die Kommission des Mittagstischs (0.32) ist in den 25.68 bereits abgezogen.
 
 .10920 Durchlaufkonto Sumup
 [cols="3,>1,3,>1"]
 |===
 2+^h| Soll 2+^h| Haben
-| Café Karte (30200) | 30.00 | Gutschrift SumUp (10110) | 81.74
-| Kultur LoLa Karte (32000) | 10.00 | Kommission (68450) | 0.94
-| Kooperation Karte (20121) | 15.00 | |
+| Café Karte (30200) | 30.00 | Gutschrift SumUp (10110) | 76.82
+| Kultur LoLa Karte (32000) | 10.00 | Kommission (68450) | 0.86
+| Kooperation Karte (20121) | 10.00 | |
 | Mittagstisch netto (20051) | 25.68 | |
 | Trinkgeld LoLa Karte (10910) | 2.00 | |
-h| Total h| 82.68 h| Total h| 82.68
+h| Total h| 77.68 h| Total h| 77.68
 |===
 
-Die Gutschrift von SumUp (81.74) entspricht der Spalte `Payment SumUp` im Export Accounting:
-alle Kartenzahlungen (83.00) abzüglich der ganzen Kommission (1.26).
+Die Gutschrift von SumUp (76.82) entspricht der Spalte `Payment SumUp` im Export Accounting:
+alle Kartenzahlungen (78.00) abzüglich der ganzen Kommission (1.18).
 
 .10000 Kassenguthaben
 [cols="3,>1,3,>1"]
 |===
 2+^h| Soll 2+^h| Haben
 | Café bar (30200) | 20.00 | Auszahlung Kooperation (20121) | 30.00
-| Kooperation bar (20121) | 15.00 | |
-h| Total h| 35.00 h| Total h| 30.00
+| Kooperation bar (20121) | 20.00 | |
+h| Total h| 40.00 h| Total h| 30.00
 |===
 
-Der Saldo von 5.00 entspricht der Spalte `Total Cash Debit` im Export Accounting.
+Der Saldo von 10.00 entspricht der Spalte `Total Cash Debit` im Export Accounting.
 Das Trinkgeld bar (1.00) und die Barentnahme für das Trinkgeld mit Karte (2.00) sind darin nicht enthalten.

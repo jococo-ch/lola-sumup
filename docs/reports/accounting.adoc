@@ -1,6 +1,8 @@
 = Export Accounting
 
 Der Export Accounting liefert der Buchhaltung die nötigen Angaben pro Monat.
+Seit der xref:banana.adoc[Export Banana] die Buchungen zum Einfügen per Copy/Paste in Banana bereitstellt, hat er an Bedeutung verloren.
+Der Export Banana baut aber auf der Monatstotal-Zeile dieses Exports auf, und die <<transitory-accounts,Prüfung der Durchlaufkonten>> ist hier beschrieben.
 Die Geschäftsfälle hinter den Buchungen sind in der xref:../buchungslogik.adoc[Buchungslogik] erklärt.
 
 Die Spalten der Datei (in eckigen Klammern die Spalte oder Formel aus dem xref:details.adoc[Export Details]):
@@ -46,11 +48,11 @@ Die beiden Spalten können pro Tag mehrere Einträge im Kassendokument zusammenf
 [#transitory-accounts]
 == Prüfung der Durchlaufkonten
 
-Der Saldo der Durchlaufkonten darf an keinem Tag betragsmässig grösser als 0.05 sein:
+Der auf Rappen gerundete Saldo der Durchlaufkonten darf an keinem Tag betragsmässig grösser als 0.05 sein:
 
-* für `10920`: abs(`10920/30200` + `10920/30700` + `10920/30810` + `10920/23050` + `10920/46000` + `10920/31000` + `10920/32000` + `10920/20051` + `10920/20121` + `10920/10910` - `Payment SumUp` - `68450/10920`) < 0.05
-* für `20051`: abs(`10920/20051` - `20051/10930` - `20051/30500` + `59991/20051`) < 0.05
-* für `20121`: abs(`10000/20121` + `10920/20121` - `20121/10000`) < 0.05
+* für `10920`: abs(`10920/30200` + `10920/30700` + `10920/30810` + `10920/23050` + `10920/46000` + `10920/31000` + `10920/32000` + `10920/20051` + `10920/20121` + `10920/10910` - `Payment SumUp` - `68450/10920`) ≤ 0.05
+* für `20051`: abs(`10920/20051` - `20051/10930` - `20051/30500` + `59991/20051`) ≤ 0.05
+* für `20121`: abs(`10000/20121` + `10920/20121` - `20121/10000`) ≤ 0.05
 
 Ist die Bedingung an einem Tag verletzt, bricht der Export ab.
 

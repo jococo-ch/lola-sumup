@@ -2,7 +2,8 @@
 
 Der Export Details enthält alle ursprünglichen und abgeleiteten Spalten, aus denen die anderen Exporte gebildet werden, oder die einen genaueren Einblick geben.
 Mit den ersten Spalten lassen sich die SumUp-Daten mit den Schichtberichten des Tages abgleichen.
-Er hilft auch bei der Fehlersuche, da er weitere Hilfsspalten der Berechnungen zeigt.
+Im Alltag wird er nicht benötigt. Er hilft aber bei der Fehlersuche und wenn Zweifel an der xref:../buchungslogik.adoc[Buchungslogik] aufkommen,
+da er mit weiteren Hilfsspalten viele Zwischenschritte der Berechnungen mit Zahlen nachvollziehbar macht.
 
 "Brutto" bezeichnet in diesem Export den Betrag vor Abzug der Kartenkommission.
 

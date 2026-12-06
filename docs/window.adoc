@@ -32,7 +32,8 @@ Zeitstempel im Dateinamen unterschieden (`<report>_202611_20261201_215628.xlsx`)
 Exporte werden nicht mehr angeboten, sobald die Zwischendatei nach dem Export geändert wurde, da sie diese nicht mehr wiedergeben.
 Verglichen wird der Änderungszeitpunkt der Zwischendatei mit dem Zeitstempel im Dateinamen des Exports, oder mit dessen Änderungszeitpunkt,
 wenn der Name keinen hat. Das Fenster prüft dies beim Start und jede Sekunde, solange es offen ist. Wird die Zwischendatei
-in LibreOffice oder Excel bearbeitet oder eine neue erstellt, verschwinden die Exporte, und die Einstellungen vergessen sie.
+in LibreOffice oder Excel bearbeitet oder eine neue erstellt, verschwinden die Exporte aus dem Fenster (die Dateien selber werden nicht gelöscht),
+und die Einstellungen vergessen sie.
 
 Gehört die Zwischendatei zu einem anderen Monat als dem gewählten, weist das Fenster darauf hin, und der Export warnt.
 Der Export verwendet den Monat der Zwischendatei.
