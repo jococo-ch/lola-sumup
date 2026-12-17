@@ -47,11 +47,10 @@ that nobody notices (CLAUDE.md → What to Do When Unsure).
    helper in `export_details.rs`, a conversion in `export.rs`), or make
    possible something that was not easy before? Name the code it concerns.
 7. **Incompatibilities.** Read the `Cargo.lock` diff for anything moving
-   beside the bump. Check the couplings `SKILL.md` names: `polars`,
-   `polars_excel_writer` and `rust_xlsxwriter` on the same versions,
-   `strum` with `strum_macros`, the crate's `rust-version` against
-   `rust-toolchain.toml`. For `polars`, `calamine`, `rust_xlsxwriter` and
-   `polars_excel_writer` look for changes in behaviour, not only in API:
+   beside the bump. Check the couplings `SKILL.md` names: `strum` with
+   `strum_macros`, the crate's `rust-version` against
+   `rust-toolchain.toml`. For `polars`, `calamine` and `rust_xlsxwriter`
+   look for changes in behaviour, not only in API:
    rounding, null and NaN handling, datetime and timezone parsing, cell types
    read from or written to xlsx, column naming. They decide the file formats
    (CLAUDE.md → Dependencies).
@@ -121,8 +120,13 @@ Emit each as raw markdown inside its own fenced block (four backticks, so
 nothing in it closes the fence): the chat renders bare markdown, and
 rendered text loses its formatting when copied.
 
+Separate the blocks visually: before each block, outside the fence, a
+horizontal rule (`---`) and a bold label, e.g. **Update 2/3: calamine** or
+**Batch summary**. Inside the block, number the title the same way, e.g.
+`## Assessment 2/3: calamine 0.39.0 → 0.40.0`.
+
 ```markdown
-## Assessment: <dependency> <old> → <new>
+## Assessment <n>/<total>: <dependency> <old> → <new>
 
 ### Recommendation
 
@@ -168,6 +172,8 @@ rendered text loses its formatting when copied.
 
 <what this assessment could not check>
 ```
+
+For several updates in one PR or alert group, give one block per dependency.
 
 And once per request, after the last update:
 

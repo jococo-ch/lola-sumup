@@ -40,13 +40,6 @@ where an update touches them; do not fix it in a Dependabot branch.
 
 Couplings, all inside `Cargo.toml`:
 
-- `polars_excel_writer` builds on a specific `polars` and `rust_xlsxwriter`.
-  Ours must resolve to the same versions, or the tree carries two copies and
-  the types do not match. `cargo tree -d` shows duplicates;
-  `cargo tree -i rust_xlsxwriter` and `cargo tree -i polars` show who wants
-  which.
-- `rust_xlsxwriter` enables its `polars` feature, so it couples to `polars`
-  too.
 - `strum` and `strum_macros` move together.
 - The `timezones` feature of `polars` is a workaround; its comment says for
   which bug.
